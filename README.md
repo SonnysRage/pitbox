@@ -6,7 +6,7 @@
 
 **Your FPV hangar in your pocket.** Track every LiPo, keep every quad's tune, back up the whole flight controller, and tag your packs with QR codes or NFC stickers.
 
-### [▶ Open PitBox](https://sonnysrage.github.io/pitbox/)
+### [▶ Open PitBox](https://sonnysrage.github.io/pitbox/) · [⬇ Android app (APK)](https://sonnysrage.github.io/pitbox/downloads/PitBox.apk)
 
 Free · runs in your browser · works offline · your data never leaves your phone
 
@@ -52,6 +52,11 @@ Pick a symptom (propwash, bounce-back, hot motors, wobble, drift…) and get the
 <img src="docs/images/tune.png" width="270" alt="Tune helper">
 
 ---
+
+## Android app (APK)
+**[Download PitBox 2.0 for Android](https://sonnysrage.github.io/pitbox/downloads/PitBox.apk)** (3.9 MB)
+
+Open it on your phone and tap **Install**. The first time, Android asks you to allow installs from your browser or Files app. It installs as an update over older PitBox versions and keeps your packs and quads. The APK talks to the flight controller over USB through its own native driver, and scans QR labels with the camera. Writing NFC stickers works in the web app in Chrome.
 
 ## Install it as an app
 - **Android (Chrome):** open PitBox, tap **⋯ → Install app** (or Chrome's menu → *Install app*).

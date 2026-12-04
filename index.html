@@ -1579,10 +1579,11 @@ function openMenu(){
       <input type="file" accept="application/json" style="display:none" onchange="importQuadTune(event)"></label>
     <div class="menu-item" onclick="openScanner()"><span class="ic">◎</span><div>Scan a tag<div class="hint">Jump to a pack or quad from its QR label or NFC sticker</div></div></div>
     <div class="menu-item" onclick="openLabels()"><span class="ic">▦</span><div>QR labels<div class="hint">Print or save stickers for your packs & quads</div></div></div>
+    ${(!capIsNative()&&/Android/i.test(navigator.userAgent))?`<a class="menu-item" href="downloads/PitBox.apk" download style="color:inherit;text-decoration:none"><span class="ic">▣</span><div>Get the Android app (APK)<div class="hint">PitBox 2.0 · 3.9 MB · needed for USB in the app</div></div></a>`:""}
     <div class="menu-item" id="installItem" onclick="installApp()" style="${installEvt?"":"display:none"}"><span class="ic">⤓</span><div>Install app<div class="hint">Put PitBox on your home screen, works offline</div></div></div>
     <div class="menu-item" onclick="openSettings()"><span class="ic">⚙</span><div>Settings<div class="hint">Storage reminder, cycle life</div></div></div>
     <div class="divider"></div>
-    <div class="hint" style="text-align:center">PitBox · local prototype · v1</div>`);
+    <div class="hint" style="text-align:center">PitBox 2.0</div>`);
 }
 function openSettings(){
   openSheet(`<h3>Settings</h3><div class="sh-sub">Tune the warnings to how you store and fly.</div>
