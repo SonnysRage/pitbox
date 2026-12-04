@@ -1,0 +1,1828 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#05060d">
+<meta name="mobile-web-app-capable" content="yes">
+<title>PitBox — FPV Hangar</title>
+<meta name="description" content="PitBox: FPV hangar app. Track LiPo cycles and storage charge, keep every quad's tune, full Betaflight CLI backup and restore over USB, QR and NFC pack tags. Free, works offline.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon-64.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+/* ================================================================
+   PITBOX · HOLO BAY
+   Same family as PitBox Tune Lab: a fighter-HUD over a holographic
+   tuning bay. Void black, glass panels, neon green UI, hot-pink data,
+   ice-cyan holograms, amber/red only for warnings.
+   Orbitron = titles & numbers · Chakra Petch = text · JetBrains Mono = specs
+   ================================================================ */
+:root{
+  color-scheme:dark;
+  --bg:#05060d;--bg2:#081019;
+  --glass:rgba(10,18,32,.72);--glass2:rgba(6,12,22,.82);
+  --card:var(--glass);--card2:rgba(2,6,12,.6);
+  --line:rgba(120,255,190,.16);--line2:rgba(56,225,255,.24);
+  --txt:#e6fff2;--ink:#e6fff2;--mut:#7f9cb0;--mut2:#4f6577;
+  --neo:#39ff88;--amber:#39ff88;--grn:#39ff88;--pink:#ff2e97;--cyan:#38e1ff;--blu:#38e1ff;
+  --yel:#ffc23d;--red:#ff2e5f;
+  --glow:0 0 18px rgba(57,255,136,.45);--gpk:0 0 10px rgba(255,46,151,.6);--gcy:0 0 10px rgba(56,225,255,.6);
+  --r:6px;
+  --disp:Orbitron,"Chakra Petch",sans-serif;
+  --sans:"Chakra Petch",system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;min-width:0}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);overscroll-behavior-y:none}
+body{font:15px/1.5 var(--sans);padding-bottom:calc(78px + env(safe-area-inset-bottom));overflow-x:clip}
+button{font-family:inherit;cursor:pointer;color:inherit}
+input,select,textarea{font-family:inherit;font-size:16px}
+h1,h2,h3,h4{margin:0}
+.mono{font-family:var(--mono)}
+:focus-visible{outline:2px solid var(--neo);outline-offset:2px}
+
+/* ---------- background: nebula, stars, moving grid floor, scanlines ---------- */
+.bgfx{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;
+  background:radial-gradient(900px 500px at 85% -10%,rgba(255,46,151,.16),transparent 60%),
+             radial-gradient(700px 420px at 0% 5%,rgba(56,225,255,.12),transparent 60%),var(--bg)}
+.bgfx .stars{position:absolute;inset:0;opacity:.7;animation:drift 70s linear infinite;
+  background-image:radial-gradient(1px 1px at 20% 30%,#fff8,transparent),radial-gradient(1px 1px at 70% 20%,#fff6,transparent),
+  radial-gradient(1px 1px at 40% 70%,#fff5,transparent),radial-gradient(1.5px 1.5px at 85% 60%,#9ff8,transparent),
+  radial-gradient(1px 1px at 10% 85%,#fff5,transparent);background-size:600px 400px}
+@keyframes drift{to{background-position:-600px 200px}}
+.bgfx .floor{position:absolute;left:-50%;right:-50%;bottom:-12%;height:55%;
+  background-image:linear-gradient(rgba(57,255,136,.28) 1px,transparent 1px),linear-gradient(90deg,rgba(57,255,136,.28) 1px,transparent 1px);
+  background-size:56px 56px;transform:perspective(480px) rotateX(64deg);transform-origin:bottom;
+  -webkit-mask-image:linear-gradient(to top,#000 5%,transparent 80%);mask-image:linear-gradient(to top,#000 5%,transparent 80%);
+  animation:floor 3.2s linear infinite;opacity:.55}
+@keyframes floor{to{background-position:0 56px}}
+.bgfx .scan{position:absolute;inset:0;background:repeating-linear-gradient(to bottom,rgba(255,255,255,.025) 0 1px,transparent 1px 3px)}
+
+/* ---------- header strip ---------- */
+header{position:sticky;top:0;z-index:40;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:calc(10px + env(safe-area-inset-top)) 16px 10px;
+  background:linear-gradient(90deg,rgba(57,255,136,.08),rgba(255,46,151,.08)),rgba(5,6,13,.78);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;
+  background:linear-gradient(90deg,transparent,var(--neo),var(--pink),transparent);background-size:200% 100%;animation:sweep 4s linear infinite}
+@keyframes sweep{from{background-position:200% 0}to{background-position:-200% 0}}
+.brand{display:flex;align-items:center;gap:10px;font:800 17px var(--disp);letter-spacing:.06em;color:#fff;text-shadow:var(--glow)}
+.brand svg{flex:none;filter:drop-shadow(0 0 6px rgba(57,255,136,.8))}
+.brand svg .pulse{stroke-dasharray:60;stroke-dashoffset:60;animation:ekg 2.4s ease-in-out infinite}
+@keyframes ekg{0%{stroke-dashoffset:60}50%{stroke-dashoffset:0}100%{stroke-dashoffset:-60}}
+.brand small{font:500 11px var(--sans);letter-spacing:.18em;color:var(--mut);text-shadow:none;display:block;margin-top:1px}
+.link{display:flex;align-items:center;gap:7px;font:600 10px var(--disp);letter-spacing:.12em;color:var(--red);
+  border:1px solid rgba(255,46,95,.45);border-radius:3px;padding:4px 8px;background:rgba(255,46,95,.06)}
+.link i{width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 10px currentColor;animation:blink 1s ease-in-out infinite}
+body.fc-on .link{color:var(--neo);border-color:rgba(57,255,136,.5);background:rgba(57,255,136,.07)}
+body.fc-on .link i{animation-duration:1.6s}
+.link b{font-weight:600}
+.link .on{display:none}body.fc-on .link .on{display:inline}body.fc-on .link .off{display:none}
+@keyframes blink{50%{opacity:.25}}
+.hbtn{width:40px;height:40px;display:grid;place-items:center;font-size:18px;color:var(--neo);
+  background:rgba(57,255,136,.06);border:1px solid var(--line);border-radius:4px;
+  clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+.hdr-r{display:flex;align-items:center;gap:10px}
+
+/* ---------- hologram projector bay ---------- */
+.bay{position:relative;max-width:620px;margin:12px auto 0;padding:0 14px}
+.stage{position:relative;height:clamp(210px,52vw,290px);border:1px solid rgba(56,225,255,.28);border-radius:8px;overflow:hidden;isolation:isolate;
+  background:radial-gradient(ellipse at 50% 85%,rgba(56,225,255,.16),transparent 60%),radial-gradient(ellipse at 50% 0%,rgba(255,46,151,.08),transparent 60%),rgba(3,8,16,.7)}
+.stage::before{content:"";position:absolute;inset:-1px;border-radius:8px;padding:1px;z-index:3;pointer-events:none;
+  background:conic-gradient(from var(--ang),transparent 0 70%,#38e1ff 80%,#39ff88 88%,transparent 95%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:rot 6s linear infinite}
+@property --ang{syntax:"<angle>";initial-value:0deg;inherits:false}
+@keyframes rot{to{--ang:360deg}}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.stage .scanbar{position:absolute;left:0;right:0;height:70px;top:-70px;z-index:2;pointer-events:none;
+  background:linear-gradient(to bottom,transparent,rgba(56,225,255,.09),transparent);animation:scanbar 5s linear infinite}
+@keyframes scanbar{to{top:100%}}
+.stage .lines{position:absolute;inset:0;z-index:2;pointer-events:none;background:repeating-linear-gradient(to bottom,rgba(56,225,255,.05) 0 1px,transparent 1px 4px);animation:flick 4s steps(1) infinite}
+@keyframes flick{0%,100%{opacity:1}47%{opacity:.6}48%{opacity:1}82%{opacity:.8}}
+.brk{position:absolute;width:20px;height:20px;border:2px solid var(--cyan);z-index:3;pointer-events:none;filter:drop-shadow(0 0 6px var(--cyan))}
+.brk.tl{left:9px;top:9px;border-right:0;border-bottom:0}.brk.tr{right:9px;top:9px;border-left:0;border-bottom:0}
+.brk.bl{left:9px;bottom:9px;border-right:0;border-top:0}.brk.br{right:9px;bottom:9px;border-left:0;border-top:0}
+.hud{position:absolute;z-index:3;font:11px/1.45 var(--mono);color:#9feaff;text-shadow:0 0 8px rgba(56,225,255,.7);pointer-events:none;max-width:48%}
+.hud.tl{left:22px;top:18px}.hud.tr{right:22px;top:18px;text-align:right}
+.hud.bl{left:22px;bottom:16px}.hud.br{right:22px;bottom:16px;text-align:right}
+.hud b{display:block;color:#fff;font:700 22px/1.1 var(--disp);text-shadow:var(--glow);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hud b.pk{color:#ffd0e6;text-shadow:var(--gpk)}
+.hud .k{color:var(--mut)}
+.stage .nogl{position:absolute;inset:0;display:none;place-items:center;color:var(--mut);font-size:13px}
+.no3d .nogl{display:grid}
+.bay[hidden]{display:none}
+.bay.mini .stage{height:clamp(170px,40vw,220px)}
+
+main{padding:16px 14px 20px;max-width:620px;margin:0 auto}
+
+/* ---------- section heads ---------- */
+.tabhead{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin:2px 2px 14px;position:relative;padding-left:14px}
+.tabhead::before{content:"";position:absolute;left:0;top:3px;width:14px;height:14px;border:2px solid var(--neo);border-right:0;border-bottom:0;opacity:.8}
+.tabhead h2{font:700 20px var(--disp);letter-spacing:.04em;color:#fff;text-shadow:0 0 24px rgba(57,255,136,.3)}
+.tabhead .sub{color:var(--mut);font-size:12px;text-align:right}
+.sectlabel{font:600 11px var(--disp);letter-spacing:.14em;text-transform:uppercase;color:#9feaff;margin:20px 2px 9px;display:flex;align-items:center;gap:8px}
+.sectlabel::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(56,225,255,.35),transparent)}
+
+/* ---------- KPI tiles ---------- */
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}
+.kpi{position:relative;overflow:hidden;padding:12px 13px 14px;background:var(--glass);border:1px solid var(--line);border-radius:var(--r);backdrop-filter:blur(6px)}
+.kpi::after{content:"";position:absolute;left:0;bottom:0;height:2px;width:100%;background:linear-gradient(90deg,var(--pink),transparent);opacity:.7}
+.kpi .n{font:800 30px/1 var(--disp);color:var(--pink);text-shadow:var(--gpk);font-variant-numeric:tabular-nums}
+.kpi .l{color:var(--mut);font-size:12px;margin-top:6px}
+.kpi.warn .n{color:var(--yel);text-shadow:0 0 10px rgba(255,194,61,.5)}
+.kpi.warn::after{background:linear-gradient(90deg,var(--yel),transparent)}
+
+/* ---------- cards ---------- */
+.card{position:relative;overflow:hidden;margin-bottom:11px;padding:13px 14px 13px 16px;
+  background:var(--glass);border:1px solid var(--line);border-radius:var(--r);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  transition:border-color .25s,box-shadow .25s,transform .15s}
+.card[onclick]{cursor:pointer}
+.card[onclick]:hover{border-color:rgba(57,255,136,.38);box-shadow:0 0 28px rgba(57,255,136,.09)}
+.card[onclick]:active{transform:scale(.99)}
+.card[onclick]::before{content:"";position:absolute;right:-1px;top:-1px;width:14px;height:14px;border:2px solid var(--neo);border-left:0;border-bottom:0;opacity:.55}
+.card .accent{position:absolute;left:0;top:0;bottom:0;width:3px;box-shadow:0 0 10px currentColor}
+.crow{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.ctitle{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font:700 16px var(--disp);letter-spacing:.02em}
+.card[onclick] .ctitle{color:var(--pink);text-shadow:var(--gpk)}
+.cspec{font:12px var(--mono);color:#ff8cc6;margin-top:4px}
+.badge{font:600 10px var(--disp);letter-spacing:.1em;text-transform:uppercase;padding:3px 7px;border-radius:3px;border:1px solid;white-space:nowrap;text-shadow:0 0 8px currentColor}
+.b-active{color:var(--neo);border-color:rgba(57,255,136,.45);background:rgba(57,255,136,.08)}
+.b-storage{color:var(--cyan);border-color:rgba(56,225,255,.45);background:rgba(56,225,255,.08)}
+.b-charged{color:var(--yel);border-color:rgba(255,194,61,.5);background:rgba(255,194,61,.08)}
+.b-puffed{color:var(--red);border-color:rgba(255,46,95,.55);background:rgba(255,46,95,.1)}
+.b-retired{color:var(--mut);border-color:var(--line);background:rgba(255,255,255,.02)}
+.b-flag{color:var(--yel);border-color:rgba(255,194,61,.5);background:rgba(255,194,61,.1);animation:blink 1.4s ease-in-out infinite}
+
+.wear{height:8px;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:2px;margin:12px 0 4px;overflow:hidden}
+.wear i{display:block;height:100%;box-shadow:0 0 12px currentColor}
+.wearlbl{display:flex;justify-content:space-between;font:11.5px var(--mono);color:var(--mut)}
+
+.qa{display:flex;gap:7px;margin-top:12px;flex-wrap:wrap}
+.qa button{flex:1;min-width:72px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 6px;
+  font:600 12px var(--sans);color:var(--txt);background:rgba(57,255,136,.04);border:1px solid var(--line);border-radius:4px;transition:border-color .2s,box-shadow .2s}
+.qa button .ic{font-size:15px}
+.qa button:active,.qa button:hover{border-color:var(--neo);box-shadow:var(--glow)}
+.qa button.amber{color:var(--neo)}.qa button.cyan{color:var(--cyan);border-color:rgba(56,225,255,.3)}
+
+.meta{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font:11.5px var(--mono);color:var(--mut)}
+.meta b{color:var(--pink);font-weight:400;text-shadow:0 0 6px rgba(255,46,151,.45)}
+
+.empty{text-align:center;color:var(--mut);padding:30px 18px 40px;border:1px dashed var(--line);border-radius:8px;background:rgba(10,18,32,.4)}
+.empty .big{font-size:38px;margin-bottom:8px;color:var(--cyan);filter:drop-shadow(0 0 12px rgba(56,225,255,.6))}
+.empty .big svg{display:block;margin:0 auto}
+.empty h3{font:700 16px var(--disp);color:#fff;margin-bottom:4px}
+.empty p{margin:6px auto 18px;font-size:13.5px;max-width:34ch}
+
+/* ---------- PID grid & tags (data = pink) ---------- */
+.pidgrid{display:grid;grid-template-columns:auto repeat(3,1fr);gap:1px;margin-top:12px;background:var(--line);border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.pidgrid>div{background:rgba(2,6,12,.88);padding:7px 4px;text-align:center;font:700 15px var(--disp);color:var(--pink);text-shadow:0 0 8px rgba(255,46,151,.5);font-variant-numeric:tabular-nums}
+.pidgrid .hd{font:600 10px var(--disp);letter-spacing:.12em;color:var(--neo);text-shadow:none;background:rgba(57,255,136,.06)}
+.pidgrid .axis{font:600 11px var(--sans);color:#9feaff;text-shadow:none;text-align:left;padding-left:10px;background:rgba(56,225,255,.05)}
+.taglist{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.tag{font:11.5px var(--mono);color:var(--mut);background:rgba(2,6,12,.6);border:1px solid var(--line);border-radius:3px;padding:3px 8px}
+.tag b{color:var(--pink);font-weight:400;text-shadow:0 0 6px rgba(255,46,151,.45)}
+.changelog{margin-top:11px;border-top:1px dashed var(--line);padding-top:9px}
+.changelog .ci{display:flex;gap:10px;font-size:13px;padding:5px 0;color:var(--mut);position:relative;padding-left:14px}
+.changelog .ci::before{content:"";position:absolute;left:0;top:11px;width:6px;height:6px;transform:rotate(45deg);background:var(--cyan);box-shadow:var(--gcy)}
+.changelog .ci .d{font:11px var(--mono);color:var(--mut2);white-space:nowrap;padding-top:2px}
+.changelog .ci .t{color:var(--txt)}
+
+/* ---------- bottom nav ---------- */
+nav{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;gap:4px;padding:6px 8px calc(6px + env(safe-area-inset-bottom));
+  background:rgba(5,6,13,.9);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}
+nav::before{content:"";position:absolute;left:0;right:0;top:-1px;height:1px;background:linear-gradient(90deg,transparent,var(--cyan),var(--neo),transparent)}
+nav button{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px 7px;
+  background:none;border:0;color:var(--mut);font:600 9.5px var(--disp);letter-spacing:.12em;text-transform:uppercase;transition:color .2s}
+nav button svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8}
+nav button::after{content:"";position:absolute;left:22%;right:22%;top:-7px;height:2px;background:var(--neo);box-shadow:var(--glow);transform:scaleX(0);transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+nav button.on{color:#fff}
+nav button.on svg{stroke:var(--neo);filter:drop-shadow(0 0 6px rgba(57,255,136,.85))}
+nav button.on::after{transform:scaleX(1)}
+
+/* ---------- FAB ---------- */
+.fab{position:fixed;right:18px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:45;width:58px;height:58px;display:grid;place-items:center;
+  border:0;background:var(--neo);color:#03110a;font:300 32px/1 var(--sans);box-shadow:var(--glow),0 0 40px rgba(57,255,136,.25);
+  clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);transition:transform .15s,filter .2s}
+.fab:hover{filter:brightness(1.12)}.fab:active{transform:scale(.93)}
+
+/* ---------- sheets ---------- */
+.scrim{position:fixed;inset:0;z-index:60;display:none;align-items:flex-end;justify-content:center;background:rgba(3,5,10,.78);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+.scrim.show{display:flex}
+.sheet{position:relative;width:100%;max-width:620px;max-height:92vh;overflow-y:auto;padding:8px 16px calc(22px + env(safe-area-inset-bottom));
+  background:linear-gradient(180deg,rgba(10,20,34,.98),rgba(5,9,17,.98));border:1px solid var(--line2);border-bottom:0;border-radius:12px 12px 0 0;
+  box-shadow:0 0 50px rgba(56,225,255,.16);animation:up .3s cubic-bezier(.2,.8,.2,1)}
+.sheet::before{content:"";position:sticky;display:block;top:-8px;margin:-8px -16px 0;height:1px;background:linear-gradient(90deg,transparent,var(--cyan),var(--neo),transparent)}
+@keyframes up{from{transform:translateY(40px);opacity:.3;filter:blur(4px)}to{transform:none;opacity:1;filter:none}}
+.grab{width:44px;height:3px;background:var(--cyan);box-shadow:var(--gcy);border-radius:2px;margin:8px auto 14px;opacity:.7}
+.sheet h3{font:700 18px var(--disp);color:#fff;text-shadow:var(--glow);margin-bottom:4px;letter-spacing:.02em}
+.sheet .sh-sub{color:var(--mut);font-size:13px;margin-bottom:14px}
+.sheet .card{background:rgba(2,6,12,.55)}
+.fld{margin-bottom:12px}
+.fld label{display:block;font:600 10.5px var(--disp);letter-spacing:.12em;text-transform:uppercase;color:var(--neo);margin-bottom:6px;opacity:.9}
+.fld input,.fld select,.fld textarea{width:100%;padding:11px 12px;outline:none;color:var(--pink);background:rgba(2,6,12,.85);border:1px solid var(--line);border-radius:4px;transition:border-color .2s,box-shadow .2s}
+.fld input::placeholder,.fld textarea::placeholder{color:var(--mut2)}
+.fld select option{background:#0a1220;color:var(--txt)}
+.fld input:focus,.fld select:focus,.fld textarea:focus{border-color:var(--neo);box-shadow:var(--glow)}
+.fld textarea{resize:vertical;min-height:60px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1;min-width:60px;padding:9px 4px;font:600 12px var(--sans);color:var(--mut);background:rgba(2,6,12,.6);border:1px solid var(--line);border-radius:4px;transition:all .2s}
+.seg button.on{background:var(--neo);border-color:var(--neo);color:#03110a;box-shadow:var(--glow)}
+.pidinput{display:grid;grid-template-columns:auto 1fr 1fr 1fr;gap:6px;align-items:center}
+.pidinput .al{font:600 11px var(--sans);color:#9feaff}
+.pidinput input{width:100%;text-align:center;padding:10px 2px;font:700 16px var(--disp);color:var(--pink);background:rgba(2,6,12,.85);border:1px solid var(--line);border-radius:4px;outline:none}
+.pidinput input:focus{border-color:var(--neo);box-shadow:var(--glow)}
+.pidinput .hh{font:600 9.5px var(--disp);letter-spacing:.12em;color:var(--neo);text-align:center}
+.btnrow{display:flex;gap:10px;margin-top:8px}
+.btn{flex:1;padding:13px;border-radius:4px;border:1px solid var(--line);background:rgba(57,255,136,.05);color:var(--txt);font:700 14px var(--sans);letter-spacing:.02em;transition:border-color .2s,box-shadow .2s,filter .2s}
+.btn:hover:not(:disabled){border-color:var(--neo);box-shadow:var(--glow)}
+.btn.primary{background:var(--neo);border-color:var(--neo);color:#03110a;box-shadow:var(--glow);
+  clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+.btn.primary:hover{filter:brightness(1.12)}
+.btn.ghost{flex:0 0 auto;padding:13px 18px;color:var(--neo);background:rgba(57,255,136,.04)}
+.btn.danger{color:var(--red);border-color:rgba(255,46,95,.45);background:rgba(255,46,95,.07)}
+.btn.danger:hover{border-color:var(--red);box-shadow:0 0 14px rgba(255,46,95,.45)}
+.btn:disabled{opacity:.4}
+.linkbtn{background:none;border:0;color:var(--cyan);font-size:13px;text-decoration:underline;text-underline-offset:3px;padding:6px}
+.divider{height:1px;margin:18px 0;background:linear-gradient(90deg,transparent,var(--line2),transparent)}
+.menu-item{display:flex;align-items:center;gap:12px;padding:14px 6px;border-bottom:1px solid var(--line);font-weight:600;font-size:15px;cursor:pointer;transition:background .2s}
+.menu-item:hover{background:rgba(57,255,136,.04)}
+.menu-item .ic{font-size:18px;width:24px;text-align:center;color:var(--neo)}
+.menu-item:last-child{border-bottom:0}
+.hint{color:var(--mut);font-size:12.5px;margin-top:2px;line-height:1.5}
+.toast{position:fixed;left:50%;bottom:calc(98px + env(safe-area-inset-bottom));z-index:80;transform:translateX(-50%);opacity:0;pointer-events:none;
+  padding:10px 18px;font:600 13px var(--sans);color:#fff;background:rgba(3,10,8,.94);border:1px solid var(--neo);border-radius:4px;box-shadow:var(--glow);transition:opacity .2s,transform .2s}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(-6px)}
+.filterbar{display:flex;gap:7px;overflow-x:auto;margin:0 -14px 12px;padding:0 14px 2px;scrollbar-width:none}
+.filterbar::-webkit-scrollbar{display:none}
+.chip{white-space:nowrap;padding:7px 13px;font:600 12.5px var(--sans);color:var(--mut);background:rgba(2,6,12,.6);border:1px solid var(--line);border-radius:3px}
+.chip.on{background:var(--neo);border-color:var(--neo);color:#03110a;box-shadow:var(--glow)}
+
+/* ---------- tune helper ---------- */
+details.tcard{margin-bottom:9px;overflow:hidden;background:var(--glass);border:1px solid var(--line);border-radius:var(--r);backdrop-filter:blur(6px);transition:border-color .25s,box-shadow .25s}
+details.tcard[open]{border-color:rgba(56,225,255,.4);box-shadow:0 0 26px rgba(56,225,255,.1)}
+details.tcard summary{list-style:none;display:flex;align-items:center;gap:11px;padding:13px 14px;cursor:pointer}
+details.tcard summary::-webkit-details-marker{display:none}
+.tcard .ti{flex:0 0 auto;width:26px;text-align:center;font-size:19px}
+.tcard summary>.tt{flex:1}
+.tcard summary b{display:block;font:700 14.5px var(--sans);color:#fff}
+.tcard .tw{display:block;margin-top:2px;font-size:12.5px;line-height:1.35;color:var(--mut)}
+.tcard .chev{flex:0 0 auto;font-size:20px;color:var(--cyan);transition:transform .25s}
+.tcard[open] .chev{transform:rotate(90deg)}
+.tbody{padding:0 14px 14px 50px;animation:paneIn .4s cubic-bezier(.2,.8,.2,1)}
+@keyframes paneIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.fixlist{display:flex;flex-direction:column;gap:10px}
+.fix{display:flex;gap:10px;align-items:flex-start}
+.fix .fn{flex:0 0 auto;width:22px;height:22px;margin-top:1px;display:grid;place-items:center;font:700 11px var(--disp);color:#03110a;background:var(--neo);box-shadow:var(--glow);border-radius:2px}
+.fix b{font-size:14px;font-weight:700;color:#fff}
+.fix .fd{margin-top:2px;font-size:13px;line-height:1.45;color:var(--mut)}
+.tnote{margin-top:13px;padding:10px 12px;font-size:13px;line-height:1.45;color:#ffe2a3;background:rgba(255,194,61,.07);border-left:2px solid var(--yel);border-radius:3px}
+.rules{margin:9px 0 0;padding-left:18px;color:var(--mut);font-size:13px;line-height:1.75}
+.rules li::marker{color:var(--neo)}
+.rules b{color:var(--pink)}
+.gloss{display:flex;flex-direction:column;gap:12px}
+.gloss .g{display:flex;gap:12px}
+.gloss .gk{flex:0 0 56px;font:700 12px var(--disp);color:var(--neo);text-shadow:var(--glow)}
+.gloss .gv{color:var(--mut);font-size:13px;line-height:1.45}
+.gloss .gv b{color:#fff}
+
+/* ---------- motion ---------- */
+#view>*{animation:bootIn .5s cubic-bezier(.2,.8,.2,1) both}
+#view>*:nth-child(2){animation-delay:.04s}#view>*:nth-child(3){animation-delay:.08s}#view>*:nth-child(4){animation-delay:.12s}
+#view>*:nth-child(5){animation-delay:.16s}#view>*:nth-child(n+6){animation-delay:.2s}
+@keyframes bootIn{from{opacity:0;transform:translateY(10px);filter:blur(4px)}to{opacity:1;transform:none;filter:none}}
+
+
+/* ---------- QR / NFC tags ---------- */
+.tagqr{position:relative;margin:4px auto 16px;padding:18px 18px 14px;max-width:290px;text-align:center;border:1px solid rgba(56,225,255,.3);border-radius:8px;
+  background:radial-gradient(ellipse at 50% 100%,rgba(56,225,255,.14),transparent 65%),rgba(3,8,16,.7)}
+.tagqr svg{display:block;margin:0 auto;width:100%;max-width:220px;height:auto;border-radius:4px;box-shadow:0 0 30px rgba(56,225,255,.35)}
+.tagqr .tagname{margin-top:12px;font:700 17px var(--disp);color:var(--pink);text-shadow:var(--gpk)}
+.tagqr .tagspec{font:12px var(--mono);color:var(--mut)}
+.scanbox{position:relative;aspect-ratio:1;max-width:340px;margin:0 auto;border:1px solid rgba(56,225,255,.35);border-radius:8px;overflow:hidden;background:#000}
+.scanbox video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.scanline{position:absolute;left:8%;right:8%;height:2px;top:10%;background:var(--neo);box-shadow:0 0 14px var(--neo),0 0 30px var(--neo);animation:scanmove 2.2s ease-in-out infinite alternate;z-index:2}
+@keyframes scanmove{to{top:88%}}
+.tagqr .brk,.scanbox .brk{width:22px;height:22px}
+#printArea{display:none}
+@media print{
+  @page{size:A4;margin:0}
+  html,body{background:#fff!important;padding:0!important}
+  body>*:not(#printArea){display:none!important}
+  #printArea{display:block!important}
+  #printArea .ppage{width:210mm;height:297mm;page-break-after:always;break-after:page}
+  #printArea .ppage:last-child{page-break-after:auto;break-after:auto}
+  #printArea svg{display:block;width:210mm;height:297mm}
+}
+.hbtn.scan{font-size:0}
+.hbtn.scan svg{width:20px;height:20px}
+.no-ble .ble-btn{display:none}
+
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="bgfx" aria-hidden="true"><div class="stars"></div><div class="floor"></div><div class="scan"></div></div>
+<header>
+  <div class="brand">
+    <svg width="34" height="34" viewBox="0 0 36 36" fill="none" stroke="#39ff88" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+      <circle cx="8" cy="8" r="4.5"/><circle cx="28" cy="8" r="4.5"/><circle cx="8" cy="28" r="4.5"/><circle cx="28" cy="28" r="4.5"/>
+      <path d="M11 11 25 25M25 11 11 25" stroke="#38e1ff"/>
+      <path class="pulse" d="M4 18h7l2-4 3 8 3-10 3 6h10" stroke="#ff2e97" stroke-width="1.6"/>
+    </svg>
+    <div>PITBOX<small>FPV HANGAR</small></div>
+  </div>
+  <div class="hdr-r">
+    <div class="link" title="Flight controller link"><i></i><b class="off">NO LINK</b><b class="on">FC LINK</b></div>
+    <button class="hbtn scan" onclick="openScanner()" aria-label="Scan a tag" title="Scan a QR / NFC tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M7 12h10"/></svg></button>
+    <button class="hbtn" onclick="openMenu()" aria-label="Menu">⋯</button>
+  </div>
+</header>
+
+<section class="bay" id="bay" aria-hidden="true">
+  <div class="stage" id="stage">
+    <canvas></canvas><div class="scanbar"></div><div class="lines"></div>
+    <i class="brk tl"></i><i class="brk tr"></i><i class="brk bl"></i><i class="brk br"></i>
+    <div class="hud tl" id="hudTL"></div><div class="hud tr" id="hudTR"></div>
+    <div class="hud bl" id="hudBL"></div><div class="hud br" id="hudBR"></div>
+    <div class="nogl"></div>
+  </div>
+</section>
+
+<main id="view"></main>
+
+<button class="fab" id="fab" onclick="fabAction()" aria-label="Add">+</button>
+
+<nav>
+  <button data-tab="batteries" class="on" onclick="go('batteries')">
+    <svg viewBox="0 0 24 24"><rect x="3" y="8" width="15" height="8" rx="2"/><path d="M18 11h2v2h-2"/><path d="M7 10v4M10.5 10v4"/></svg>Packs</button>
+  <button data-tab="quads" onclick="go('quads')">
+    <svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.4"/><circle cx="18" cy="6" r="2.4"/><circle cx="6" cy="18" r="2.4"/><circle cx="18" cy="18" r="2.4"/><path d="M8 8l8 8M16 8l-8 8"/><rect x="10" y="10" width="4" height="4" rx="1"/></svg>Quads</button>
+  <button data-tab="tune" onclick="go('tune')">
+    <svg viewBox="0 0 24 24"><path d="M4 8h8M17 8h3M4 16h3M12 16h8"/><circle cx="14.5" cy="8" r="2.3"/><circle cx="9.5" cy="16" r="2.3"/></svg>Tune</button>
+  <button data-tab="overview" onclick="go('overview')">
+    <svg viewBox="0 0 24 24"><path d="M4 19V5M20 19H4"/><rect x="7" y="11" width="3" height="5"/><rect x="12" y="7" width="3" height="9"/><rect x="17" y="13" width="3" height="3"/></svg>Stats</button>
+</nav>
+
+<div class="scrim" id="scrim" onclick="if(event.target===this)closeSheet()">
+  <div class="sheet" id="sheet"></div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="vendor/three.min.js"></script>
+<script src="vendor/qrcodegen.js"></script>
+<script>
+/* ============================================================
+ * PitBox holo bay: one WebGL projector, two holograms
+ * (quad / LiPo pack). Same projector, beam and look as Tune Lab.
+ * Needs THREE (r128). Without WebGL the bay shows its HUD only.
+ * ============================================================ */
+const HOLO = (() => {
+  const CYAN = 0x38e1ff, GREEN = 0x39ff88, PINK = 0xff2e97, AMBER = 0xffc23d, RED = 0xff2e5f;
+  const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function create(root) {
+    const canvas = root.querySelector("canvas");
+    if (typeof THREE === "undefined") { root.classList.add("no3d"); return { setModel() {}, setState() {} }; }
+    let renderer;
+    try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); }
+    catch (e) { root.classList.add("no3d"); return { setModel() {}, setState() {} }; }
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x05060d, 0.06);
+    const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+    const add = o => { scene.add(o); return o; };
+    const fillMat = (c, o = 0.14) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const lineMat = (c, o = 0.95) => new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false });
+    const tinted = [];   // materials that follow the FC-link colour
+    function holo(geo, c = CYAN, fo = 0.12, lo = 0.9, tint = false) {
+      const g = new THREE.Group();
+      const f = fillMat(c, fo), l = lineMat(c, lo);
+      g.add(new THREE.Mesh(geo, f)); g.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 20), l));
+      if (tint) tinted.push(f, l);
+      return g;
+    }
+
+    /* ---- projector base ---- */
+    const base = add(new THREE.Group()); base.position.y = -1.35;
+    const rings = [];
+    [[1.9, 1.95, 0.6], [1.45, 1.5, 0.35], [2.4, 2.42, 0.25]].forEach(([a, b, o], i) => {
+      const r = new THREE.Mesh(new THREE.RingGeometry(a, b, 96, 1, 0, i === 1 ? Math.PI * 1.4 : Math.PI * 2), fillMat(i === 1 ? GREEN : CYAN, o));
+      r.rotation.x = -Math.PI / 2; base.add(r); rings.push(r);
+    });
+    const ticks = new THREE.Group();
+    for (let i = 0; i < 48; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.02, i % 4 ? 0.08 : 0.18), fillMat(CYAN, 0.7)); const a = i / 48 * Math.PI * 2; m.position.set(Math.cos(a) * 2.15, 0, Math.sin(a) * 2.15); m.rotation.x = -Math.PI / 2; m.rotation.z = -a + Math.PI / 2; ticks.add(m); }
+    base.add(ticks);
+    const grid = new THREE.GridHelper(12, 24, CYAN, CYAN); grid.material.transparent = true; grid.material.opacity = 0.12; grid.material.blending = THREE.AdditiveBlending; base.add(grid);
+    const beamMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      uniforms: { time: { value: 0 }, col: { value: new THREE.Color(CYAN) } },
+      vertexShader: "varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);} ",
+      fragmentShader: "uniform float time; uniform vec3 col; varying vec2 vUv; void main(){ float fade = pow(1.0 - vUv.y, 1.6) * 0.16; float lines = 0.55 + 0.45 * step(0.5, fract(vUv.y * 40.0 - time * 1.5)); gl_FragColor = vec4(col, fade * lines); }",
+    });
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 0.5, 2.6, 48, 1, true), beamMat); beam.position.y = 1.3; base.add(beam);
+
+    /* ---- rising particles ---- */
+    const PN = 120, pg = new THREE.BufferGeometry(), pp = new Float32Array(PN * 3), pv = new Float32Array(PN);
+    for (let i = 0; i < PN; i++) { const r = Math.random() * 1.8, a = Math.random() * 6.28; pp[i * 3] = Math.cos(a) * r; pp[i * 3 + 1] = Math.random() * 3 - 1.3; pp[i * 3 + 2] = Math.sin(a) * r; pv[i] = 0.2 + Math.random() * 0.5; }
+    pg.setAttribute("position", new THREE.BufferAttribute(pp, 3));
+    const parts = add(new THREE.Points(pg, new THREE.PointsMaterial({ color: CYAN, size: 0.03, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false })));
+
+    /* ---- model: quad ---- */
+    const quad = add(new THREE.Group());
+    const armGeo = new THREE.BoxGeometry(2.7, 0.07, 0.16);
+    [Math.PI / 4, -Math.PI / 4].forEach(r => { const a = holo(armGeo, CYAN, 0.1, 0.9, true); a.rotation.y = r; quad.add(a); });
+    const body = holo(new THREE.BoxGeometry(0.62, 0.22, 1.05), CYAN, 0.16, 0.9, true); body.position.y = 0.13; quad.add(body);
+    const stack = holo(new THREE.BoxGeometry(0.4, 0.12, 0.4), GREEN, 0.2); stack.position.y = 0.3; quad.add(stack);
+    const cam = holo(new THREE.BoxGeometry(0.24, 0.22, 0.2), PINK, 0.25, 1); cam.position.set(0, 0.16, -0.58); cam.rotation.x = -0.4; quad.add(cam);
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.07, 20), fillMat(PINK, 0.9)); lens.position.set(0, 0.2, -0.69); lens.rotation.x = -0.4; quad.add(lens);
+    const qbatt = holo(new THREE.BoxGeometry(0.5, 0.28, 0.9), PINK, 0.06, 0.55); qbatt.position.y = 0.48; quad.add(qbatt);
+    const MP = [[0.95, 0.95], [0.95, -0.95], [-0.95, 0.95], [-0.95, -0.95]];
+    const motors = MP.map(([mx, mz], i) => {
+      const g = new THREE.Group(); g.position.set(mx, 0, mz); quad.add(g);
+      const bell = holo(new THREE.CylinderGeometry(0.17, 0.17, 0.2, 24), CYAN, 0.2, 0.9, true); bell.position.y = 0.1; g.add(bell);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.63, 64), fillMat(mz < 0 ? PINK : CYAN, 0.55)); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.24; g.add(ring);
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(0.62, 48), fillMat(mz < 0 ? PINK : CYAN, 0.05)); disc.rotation.x = -Math.PI / 2; disc.position.y = 0.24; g.add(disc);
+      const prop = new THREE.Group(); prop.position.y = 0.25; g.add(prop);
+      for (let b = 0; b < 3; b++) { const bl = holo(new THREE.BoxGeometry(0.58, 0.01, 0.09), mz < 0 ? PINK : CYAN, 0.2, 0.8); bl.position.x = 0.29; bl.rotation.x = 0.25; const arm = new THREE.Group(); arm.rotation.y = b * Math.PI * 2 / 3; arm.add(bl); prop.add(arm); }
+      const thrust = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1, 24, 1, true), fillMat(GREEN, 0.0)); thrust.rotation.x = Math.PI; g.add(thrust);
+      return { prop, thrust, ring, dir: (i === 0 || i === 3) ? 1 : -1, angle: 0 };
+    });
+    quad.scale.setScalar(0.92);
+
+    /* ---- model: LiPo pack ---- */
+    const pack = add(new THREE.Group());
+    let packCells = 0, cellFills = [], packBody = null;
+    const packCol = new THREE.Color(GREEN);
+    function buildPack(cells) {
+      cells = Math.max(1, Math.min(8, cells | 0 || 6));
+      if (cells === packCells) return; packCells = cells;
+      while (pack.children.length) pack.remove(pack.children[0]);
+      cellFills = [];
+      const W = 0.36, gap = 0.04, L = cells * W + (cells - 1) * gap, H = 0.9, D = 1.6;
+      packBody = holo(new THREE.BoxGeometry(L + 0.16, H + 0.16, D + 0.16), CYAN, 0.05, 0.85); pack.add(packBody);
+      for (let i = 0; i < cells; i++) {
+        const x = -L / 2 + W / 2 + i * (W + gap);
+        const shell = holo(new THREE.BoxGeometry(W, H, D), CYAN, 0.03, 0.35); shell.position.x = x; pack.add(shell);
+        const fill = new THREE.Mesh(new THREE.BoxGeometry(W * 0.84, 1, D * 0.88), fillMat(GREEN, 0.28)); fill.position.x = x; pack.add(fill);
+        cellFills.push(fill);
+      }
+      // label band
+      const band = holo(new THREE.BoxGeometry(L + 0.18, 0.18, D + 0.18), PINK, 0.12, 0.9); band.position.y = 0.12; pack.add(band);
+      // XT60 + main leads
+      const lead = new THREE.Group(); lead.position.set(L / 2 + 0.08, 0.18, -0.35); pack.add(lead);
+      [[0.1, PINK], [-0.1, CYAN]].forEach(([dz, c]) => { const w = holo(new THREE.CylinderGeometry(0.03, 0.03, 0.75, 8), c, 0.3, 0.9); w.rotation.z = Math.PI / 2; w.position.set(0.37, 0, dz); lead.add(w); });
+      const xt = holo(new THREE.BoxGeometry(0.26, 0.16, 0.36), AMBER, 0.2, 1); xt.position.set(0.85, 0, 0); lead.add(xt);
+      // balance lead
+      const bal = holo(new THREE.BoxGeometry(0.1, 0.12, Math.max(0.3, cells * 0.06 + 0.1)), GREEN, 0.2, 1); bal.position.set(L / 2 + 0.55, -0.2, 0.45); pack.add(bal);
+      const bw = holo(new THREE.CylinderGeometry(0.02, 0.02, 0.45, 6), GREEN, 0.3, 0.8); bw.rotation.z = Math.PI / 2; bw.position.set(L / 2 + 0.3, -0.2, 0.45); pack.add(bw);
+      pack.userData.base = Math.min(1.45, 3.6 / (L + 1.2));
+    }
+    buildPack(6);
+
+    /* ---- state ---- */
+    let model = "quad", st = { linked: false, level: 0.6, status: "ok", cells: 6 }, shown = 0;
+    const cNorm = new THREE.Color(CYAN), cLink = new THREE.Color(GREEN), tmp = new THREE.Color();
+    let W = 0, H = 0, clock = 0, orbit = 0.6, raf = 0, last = performance.now(), visible = true;
+    function resize() { const r = canvas.parentElement.getBoundingClientRect(); if (r.width === W && r.height === H) return; W = r.width; H = r.height; renderer.setSize(W, H, false); camera.aspect = W / Math.max(1, H); camera.updateProjectionMatrix(); }
+
+    function tick(now) {
+      const dt = RM ? 0 : Math.min(0.05, (now - last) / 1000); last = now; clock += dt; resize();
+      if (!W || !H) { raf = requestAnimationFrame(tick); return; }
+      orbit += dt * 0.09;
+      const camR = (W < 420 ? 7.6 : 6.6) * (W / H < 1.6 ? 1.1 : 1);
+      camera.position.set(Math.sin(orbit) * camR, 2.3 + Math.sin(clock * 0.3) * 0.15, Math.cos(orbit) * camR);
+      camera.lookAt(0, -0.15, 0);
+      rings[0].rotation.z += dt * 0.2; rings[1].rotation.z -= dt * 0.5; rings[2].rotation.z += dt * 0.05; ticks.rotation.y -= dt * 0.1;
+      beamMat.uniforms.time.value = clock;
+      for (let i = 0; i < PN; i++) { pp[i * 3 + 1] += pv[i] * dt * (st.linked ? 1.8 : 1); if (pp[i * 3 + 1] > 1.7) pp[i * 3 + 1] = -1.3; }
+      pg.attributes.position.needsUpdate = true;
+
+      // model swap with a quick "materialise" flicker
+      shown += ((model === "quad" ? 1 : 0) - shown) * Math.min(1, dt * 6);
+      quad.visible = shown > 0.02; pack.visible = shown < 0.98;
+      const flick = 0.85 + 0.15 * Math.sin(clock * 40);
+      quad.scale.setScalar(0.92 * Math.max(0.001, shown) * (shown < 0.98 ? flick : 1));
+
+      // FC link colour
+      tmp.copy(cNorm).lerp(cLink, st.linked ? 1 : 0);
+      tinted.forEach(m => m.color.lerp(tmp, Math.min(1, dt * 4)));
+      beamMat.uniforms.col.value.lerp(tmp, Math.min(1, dt * 4));
+      parts.material.color.lerp(tmp, Math.min(1, dt * 4));
+
+      // quad idle hover
+      quad.position.y = Math.sin(clock * 1.4) * 0.06;
+      quad.rotation.set(Math.sin(clock * 0.7) * 0.16, clock * 0.32, Math.sin(clock * 0.5) * 0.12);
+      motors.forEach((m, i) => {
+        const pct = st.linked ? 55 + 15 * Math.sin(clock * 3 + i) : 30 + 10 * Math.sin(clock * 2 + i);
+        m.angle += m.dir * dt * (6 + pct * 0.9); m.prop.rotation.y = m.angle;
+        const h = 0.3 + pct / 100 * 1.3; m.thrust.scale.set(0.6 + pct / 250, h, 0.6 + pct / 250); m.thrust.position.y = -h / 2 - 0.02;
+        m.thrust.material.color.setHex(st.linked ? GREEN : CYAN); m.thrust.material.opacity = 0.04 + pct / 100 * 0.2;
+        m.ring.material.opacity = 0.3 + pct / 100 * 0.5;
+      });
+
+      // pack: slow turn, cells fill to charge level and pulse
+      const ps = 1 - shown;
+      pack.visible = ps > 0.02;
+      pack.position.y = -0.05 + Math.sin(clock * 1.2) * 0.05;
+      pack.rotation.set(0.12, -clock * 0.28, 0.04);
+      const target = Math.max(0.04, Math.min(1, st.level));
+      packCol.setHex(st.status === "bad" ? RED : st.status === "warn" ? AMBER : st.status === "storage" ? CYAN : PINK);
+      cellFills.forEach((f, i) => {
+        const wave = 0.03 * Math.sin(clock * 3 + i * 0.7);
+        const lv = Math.max(0.02, target + wave) * (0.15 + 0.85 * Math.min(1, ps * 1.2));
+        f.scale.y = 0.82 * lv; f.position.y = -0.41 + 0.41 * lv;
+        f.material.color.lerp(packCol, Math.min(1, dt * 5)); f.material.opacity = 0.22 + 0.1 * Math.sin(clock * 2 + i);
+      });
+      const pBase = pack.userData.base || 1;
+      pack.scale.setScalar(pBase * Math.max(0.001, ps) * (ps < 0.98 ? flick : 1));
+
+      renderer.render(scene, camera);
+      if (visible) raf = requestAnimationFrame(tick);
+    }
+    const io = new IntersectionObserver(es => { const v = es[0].isIntersecting; if (v && !visible) { visible = true; last = performance.now(); raf = requestAnimationFrame(tick); } else visible = v; }, { threshold: 0.01 });
+    io.observe(root);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) { visible = false; } else { visible = true; last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); } });
+    raf = requestAnimationFrame(tick);
+
+    return {
+      setModel(m) { model = m; },
+      setState(s) {
+        Object.assign(st, s);
+        if (s.cells) buildPack(s.cells);
+      },
+    };
+  }
+  return { create };
+})();
+</script>
+<script>
+"use strict";
+/* ---------- storage ---------- */
+const KEY="pitbox.v1";
+let S={batteries:[],quads:[],settings:{storageDays:4,cycleLife:220}};
+function load(){try{const r=localStorage.getItem(KEY);if(r){const p=JSON.parse(r);S=Object.assign(S,p);
+  S.settings=Object.assign({storageDays:4,cycleLife:220},p.settings||{});}}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){toast("⚠ Could not save");}}
+function uid(){return (crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random()).slice(0,13);}
+const $=s=>document.querySelector(s);
+const esc=s=>(s==null?"":String(s)).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(t._t);
+  t._t=setTimeout(()=>t.classList.remove("show"),1700);}
+function days(ts){if(!ts)return null;return Math.floor((Date.now()-ts)/864e5);}
+function ago(ts){const d=days(ts);if(d==null)return "never";if(d===0)return "today";if(d===1)return "1d ago";return d+"d ago";}
+function today(){return new Date().toISOString().slice(0,10);}
+
+/* ---------- routing ---------- */
+let tab="batteries";
+function go(t){tab=t;document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));
+  $("#fab").style.display=(t==="overview"||t==="tune")?"none":"grid";render();window.scrollTo(0,0);}
+function fabAction(){tab==="batteries"?editBattery():editQuad();}
+function render(){({batteries:renderBatteries,quads:renderQuads,tune:renderTune,overview:renderOverview}[tab])();updateBay();}
+/* ---------- holo bay ---------- */
+let BAY=null;
+function hudSet(id,k,v,pink){const el=document.getElementById(id);if(el)el.innerHTML=`<span class="k">${esc(k)}</span><b class="${pink?'pk':''}">${esc(v)}</b>`;}
+function updateBay(){
+  const bay=$("#bay");if(!bay)return;
+  bay.hidden=(tab==="tune");
+  if(bay.hidden)return;
+  if(!BAY&&typeof HOLO!=="undefined")BAY=HOLO.create($("#stage"));
+  const linked=document.body.classList.contains("fc-on");
+  const B=S.batteries,Q=S.quads,act=B.filter(b=>b.status!=="retired"),ok=act.filter(b=>b.status!=="puffed");
+  const cyc=B.reduce((n,b)=>n+(b.cycles||0),0);
+  if(tab==="batteries"){
+    const flags=act.filter(needsStorage).length,puffed=B.filter(b=>b.status==="puffed").length;
+    const cc={};ok.forEach(b=>{cc[b.cells]=(cc[b.cells]||0)+1;});
+    const cells=+Object.keys(cc).sort((a,b)=>cc[b]-cc[a])[0]||6;
+    const life=S.settings.cycleLife||220;
+    const avg=ok.length?ok.reduce((n,b)=>n+Math.max(0,1-(b.cycles||0)/life),0)/ok.length:0.6;
+    const charged=ok.filter(b=>b.chargeState==="charged").length;
+    BAY&&BAY.setModel("pack");
+    BAY&&BAY.setState({linked,cells,level:ok.length?avg:0.6,status:puffed?"bad":flags?"warn":charged?"ok":"storage"});
+    hudSet("hudTL","ACTIVE PACKS",act.length,true);
+    hudSet("hudTR","NEED STORAGE",flags,!flags);
+    $("#hudTR b").style.color=flags?"var(--yel)":"";
+    hudSet("hudBL","MOST USED",ok.length?cells+"S":"—",true);
+    hudSet("hudBR","FLEET LIFE",ok.length?Math.round(avg*100)+"%":"—",true);
+  }else if(tab==="quads"){
+    const backed=Q.filter(q=>q.tune&&q.tune.cliDiff).length;
+    const last=Q.slice().sort((a,b)=>((b.history&&b.history[0]&&b.history[0].date)||"").localeCompare((a.history&&a.history[0]&&a.history[0].date)||""))[0];
+    BAY&&BAY.setModel("quad");BAY&&BAY.setState({linked});
+    hudSet("hudTL","IN THE HANGAR",Q.length,true);
+    hudSet("hudTR",linked?"FC LINKED":"FC LINK",linked&&fcInfo?fcInfo.name:"OFFLINE",linked);
+    $("#hudTR b").style.color=linked?"var(--neo)":"var(--mut)";
+    hudSet("hudBL","LAST TUNED",last?last.name:"—",true);
+    hudSet("hudBR","CLI BACKED UP",Q.length?backed+"/"+Q.length:"—",true);
+  }else{
+    const week=B.filter(b=>days(b.lastUsed)!=null&&days(b.lastUsed)<7).length;
+    BAY&&BAY.setModel("quad");BAY&&BAY.setState({linked});
+    hudSet("hudTL","TOTAL CYCLES",cyc,true);
+    hudSet("hudTR","FLOWN THIS WEEK",week,true);
+    hudSet("hudBL","PACKS",act.length,true);
+    hudSet("hudBR","QUADS",Q.length,true);
+  }
+}
+new MutationObserver(()=>updateBay()).observe(document.body,{attributes:true,attributeFilter:["class"]});
+
+/* ---------- batteries ---------- */
+const CHEM={lipo:"LiPo",liion:"Li-ion",lihv:"LiHV"};
+function battHealth(b){ // returns {pct, color, label}
+  const life=S.settings.cycleLife||220;
+  let wear=Math.min(1,(b.cycles||0)/life);
+  if(b.status==="puffed")return{pct:100,color:"var(--red)",label:"PUFFED"};
+  if(b.status==="retired")return{pct:100,color:"var(--mut2)",label:"RETIRED"};
+  const pctLeft=Math.max(0,Math.round((1-wear)*100));
+  let color=pctLeft>55?"var(--grn)":pctLeft>25?"var(--yel)":"var(--red)";
+  return{pct:Math.round(wear*100),color,label:pctLeft+"% life"};
+}
+function needsStorage(b){
+  if(b.status==="puffed"||b.status==="retired")return false;
+  if(b.chargeState!=="charged")return false;
+  const d=days(b.lastCharged);return d!=null&&d>=(S.settings.storageDays||4);
+}
+function statusBadge(b){
+  if(b.status==="puffed")return'<span class="badge b-puffed">puffed</span>';
+  if(b.status==="retired")return'<span class="badge b-retired">retired</span>';
+  if(b.chargeState==="storage")return'<span class="badge b-storage">storage</span>';
+  if(b.chargeState==="charged")return'<span class="badge b-charged">charged</span>';
+  if(b.chargeState==="discharged")return'<span class="badge b-active">empty</span>';
+  return'<span class="badge b-active">ready</span>';
+}
+function renderBatteries(){
+  const list=S.batteries.slice();
+  const flags=list.filter(needsStorage).length;
+  let active=list.filter(b=>b.status!=="retired");
+  // sort: flagged first, then least-recently-used (rotation)
+  active.sort((a,b)=>{
+    const fa=needsStorage(a)?0:1, fb=needsStorage(b)?0:1;
+    if(fa!==fb)return fa-fb;
+    return (a.lastUsed||0)-(b.lastUsed||0);
+  });
+  const retired=list.filter(b=>b.status==="retired");
+  const totalCycles=list.reduce((n,b)=>n+(b.cycles||0),0);
+
+  let h=`<div class="tabhead"><div><h2>Packs</h2></div>
+    <div class="sub">${active.length} active · ${totalCycles} cycles logged</div></div>`;
+  h+=`<div class="kpis">
+    <div class="kpi"><div class="n">${active.length}</div><div class="l">Active packs</div></div>
+    <div class="kpi ${flags?'warn':'good'}"><div class="n">${flags}</div><div class="l">Need storage charge</div></div>
+  </div>`;
+
+  if(!list.length){
+    h+=`<div class="empty"><div class="big">🔋</div><h3>No packs yet</h3>
+      <p>Add your LiPos to track charge cycles, storage charging and health.</p>
+      <button class="btn primary" style="max-width:220px;margin:0 auto" onclick="editBattery()">Add first pack</button></div>`;
+    $("#view").innerHTML=h;return;
+  }
+  h+=active.map(battCard).join("");
+  if(retired.length){h+=`<div class="sectlabel">Retired (${retired.length})</div>`+retired.map(battCard).join("");}
+  $("#view").innerHTML=h;
+}
+function battCard(b){
+  const hp=battHealth(b);
+  const flag=needsStorage(b);
+  const spec=`${b.cells}S · ${b.capacity}mAh${b.cRating?" · "+b.cRating+"C":""}${b.chemistry&&b.chemistry!=="lipo"?" · "+CHEM[b.chemistry]:""}`;
+  const retired=b.status==="retired";
+  return `<div class="card" onclick="openBattery('${b.id}')">
+    <div class="accent" style="background:${hp.color}"></div>
+    <div class="crow">
+      <div><div class="ctitle">${esc(b.label)} ${flag?'<span class="badge b-flag">⚠ storage</span>':''}</div>
+        <div class="cspec">${spec}</div></div>
+      ${statusBadge(b)}
+    </div>
+    <div class="wear"><i style="width:${hp.pct}%;background:${hp.color}"></i></div>
+    <div class="wearlbl"><span>${b.cycles||0} cycles</span><span>${hp.label}</span></div>
+    <div class="meta">
+      <span>last flown <b>${ago(b.lastUsed)}</b></span>
+      ${b.irLog&&b.irLog.length?`<span>IR <b>${b.irLog[b.irLog.length-1].max}mΩ</b></span>`:""}
+      ${flag?`<span style="color:var(--yel)">charged <b>${days(b.lastCharged)}d</b></span>`:""}
+    </div>
+    ${retired?"":`<div class="qa" onclick="event.stopPropagation()">
+      <button class="amber" onclick="logFlight('${b.id}')"><span class="ic">✈</span>Log flight</button>
+      <button class="cyan" onclick="setCharge('${b.id}','storage')"><span class="ic">◈</span>Storage</button>
+      <button onclick="setCharge('${b.id}','charged')"><span class="ic">⚡</span>Charged</button>
+    </div>`}
+  </div>`;
+}
+function logFlight(id){const b=S.batteries.find(x=>x.id===id);if(!b)return;
+  b.cycles=(b.cycles||0)+1;b.lastUsed=Date.now();b.chargeState="discharged";save();render();
+  toast("✈ Flight logged · "+b.cycles+" cycles");}
+function setCharge(id,state){const b=S.batteries.find(x=>x.id===id);if(!b)return;
+  b.chargeState=state;if(state==="charged")b.lastCharged=Date.now();
+  if(state==="storage")b.lastCharged=null;save();render();
+  toast(state==="storage"?"◈ Set to storage":"⚡ Marked charged");}
+
+/* ---------- battery detail / edit ---------- */
+function openBattery(id){
+  const b=S.batteries.find(x=>x.id===id);if(!b)return;
+  const hp=battHealth(b);
+  const irHtml=(b.irLog&&b.irLog.length)
+    ? b.irLog.slice(-5).reverse().map(r=>`<div class="ci"><span class="d">${r.date}</span><span class="t">max ${r.max}mΩ${r.note?" · "+esc(r.note):""}</span></div>`).join("")
+    : `<div class="hint">No internal-resistance readings logged yet.</div>`;
+  openSheet(`
+    <h3>${esc(b.label)}</h3>
+    <div class="sh-sub">${b.cells}S · ${b.capacity}mAh${b.cRating?" · "+b.cRating+"C":""} · ${CHEM[b.chemistry]||"LiPo"}</div>
+    <div class="wear"><i style="width:${hp.pct}%;background:${hp.color}"></i></div>
+    <div class="wearlbl"><span>${b.cycles||0} cycles</span><span>${hp.label}</span></div>
+    <div class="meta" style="margin-top:12px">
+      <span>status <b>${b.status==="puffed"?"puffed":b.status==="retired"?"retired":(b.chargeState||"ready")}</b></span>
+      <span>last flown <b>${ago(b.lastUsed)}</b></span>
+      ${b.acquired?`<span>since <b>${b.acquired}</b></span>`:""}
+    </div>
+    ${b.notes?`<div class="card" style="margin-top:12px;background:var(--card2)">${esc(b.notes)}</div>`:""}
+    <div class="sectlabel">Internal resistance log</div>
+    <div class="changelog" style="border:none;padding-top:0">${irHtml}</div>
+    <button class="linkbtn" onclick="logIR('${b.id}')">+ Log IR reading</button>
+    <div class="divider"></div>
+    ${b.status==="retired"?"":`<div class="qa" style="margin:0 0 12px">
+      <button class="amber" onclick="logFlight('${b.id}');openBattery('${b.id}')"><span class="ic">✈</span>Log flight</button>
+      <button class="cyan" onclick="setCharge('${b.id}','storage');openBattery('${b.id}')"><span class="ic">◈</span>Storage</button>
+      <button onclick="setCharge('${b.id}','charged');openBattery('${b.id}')"><span class="ic">⚡</span>Charged</button>
+    </div>`}
+    <button class="btn ghost" style="width:100%;margin-bottom:10px" onclick="openTag('p','${b.id}')">▦ QR / NFC tag</button>
+    <div class="btnrow">
+      <button class="btn primary" onclick="editBattery('${b.id}')">Edit pack</button>
+      ${b.status==="retired"
+        ? `<button class="btn ghost" onclick="reviveBattery('${b.id}')">Un-retire</button>`
+        : `<button class="btn ghost" onclick="togglePuff('${b.id}')">${b.status==="puffed"?"Un-puff":"Puff"}</button>`}
+    </div>
+    ${b.status!=="retired"?`<button class="btn danger" style="width:100%;margin-top:10px" onclick="retireBattery('${b.id}')">Retire pack</button>`:""}
+    <button class="btn danger" style="width:100%;margin-top:10px;background:none" onclick="deleteBattery('${b.id}')">Delete permanently</button>
+  `);
+}
+function togglePuff(id){const b=S.batteries.find(x=>x.id===id);if(!b)return;
+  b.status=b.status==="puffed"?"active":"puffed";save();closeSheet();render();
+  toast(b.status==="puffed"?"Marked puffed":"Un-puffed");}
+function retireBattery(id){const b=S.batteries.find(x=>x.id===id);if(!b)return;
+  b.status="retired";save();closeSheet();render();toast("Pack retired");}
+function reviveBattery(id){const b=S.batteries.find(x=>x.id===id);if(!b)return;
+  b.status="active";save();closeSheet();render();toast("Back in rotation");}
+function deleteBattery(id){S.batteries=S.batteries.filter(x=>x.id!==id);save();closeSheet();render();toast("Deleted");}
+function logIR(id){
+  const b=S.batteries.find(x=>x.id===id);if(!b)return;
+  openSheet(`<h3>Log IR reading</h3><div class="sh-sub">Highest per-cell internal resistance (mΩ). Rising IR = ageing pack.</div>
+    <div class="fld"><label>Max cell IR (mΩ)</label><input id="ir_max" type="number" inputmode="decimal" placeholder="e.g. 7"></div>
+    <div class="fld"><label>Note (optional)</label><input id="ir_note" placeholder="charger / conditions"></div>
+    <div class="btnrow"><button class="btn primary" onclick="saveIR('${b.id}')">Save</button>
+    <button class="btn ghost" onclick="openBattery('${b.id}')">Back</button></div>`);
+}
+function saveIR(id){const b=S.batteries.find(x=>x.id===id);if(!b)return;
+  const max=parseFloat($("#ir_max").value);if(isNaN(max)){toast("Enter a number");return;}
+  b.irLog=b.irLog||[];b.irLog.push({date:today(),max,note:$("#ir_note").value.trim()});
+  save();openBattery(id);toast("IR logged");}
+
+function editBattery(id){
+  const b=id?S.batteries.find(x=>x.id===id):null;
+  const d=b||{cells:4,chemistry:"lipo",capacity:1300};
+  openSheet(`<h3>${b?"Edit pack":"Add pack"}</h3>
+    <div class="sh-sub">${b?"Update this pack's details.":"Give it a name you'll recognise at the field."}</div>
+    <div class="fld"><label>Label</label><input id="b_label" value="${esc(d.label||"")}" placeholder="e.g. CNHL #3 (blue tape)"></div>
+    <div class="fld"><label>Cell count</label>
+      <div class="seg" id="b_cells">${[1,2,3,4,6,8].map(n=>`<button type="button" data-v="${n}" class="${d.cells==n?'on':''}" onclick="segPick('b_cells',${n})">${n}S</button>`).join("")}</div></div>
+    <div class="row2">
+      <div class="fld"><label>Capacity (mAh)</label><input id="b_cap" type="number" inputmode="numeric" value="${d.capacity||""}" placeholder="1300"></div>
+      <div class="fld"><label>C-rating</label><input id="b_c" type="number" inputmode="numeric" value="${d.cRating||""}" placeholder="100"></div>
+    </div>
+    <div class="fld"><label>Chemistry</label>
+      <div class="seg" id="b_chem">${Object.entries(CHEM).map(([k,v])=>`<button type="button" data-v="${k}" class="${(d.chemistry||'lipo')===k?'on':''}" onclick="segPick('b_chem','${k}')">${v}</button>`).join("")}</div></div>
+    <div class="row2">
+      <div class="fld"><label>Cycles so far</label><input id="b_cyc" type="number" inputmode="numeric" value="${d.cycles||0}"></div>
+      <div class="fld"><label>Acquired</label><input id="b_acq" type="date" value="${d.acquired||""}"></div>
+    </div>
+    <div class="fld"><label>Notes</label><textarea id="b_notes" placeholder="connector, use case, quirks…">${esc(d.notes||"")}</textarea></div>
+    <div class="btnrow"><button class="btn primary" onclick="saveBattery('${b?b.id:""}')">${b?"Save":"Add pack"}</button>
+    <button class="btn ghost" onclick="closeSheet()">Cancel</button></div>`);
+  segState.b_cells=d.cells;segState.b_chem=d.chemistry||"lipo";
+}
+function saveBattery(id){
+  const label=$("#b_label").value.trim()||"Unnamed pack";
+  const o={label,cells:segState.b_cells||4,capacity:parseInt($("#b_cap").value)||0,
+    cRating:parseInt($("#b_c").value)||null,chemistry:segState.b_chem||"lipo",
+    cycles:parseInt($("#b_cyc").value)||0,acquired:$("#b_acq").value||null,notes:$("#b_notes").value.trim()};
+  if(id){const b=S.batteries.find(x=>x.id===id);Object.assign(b,o);}
+  else{S.batteries.push(Object.assign({id:uid(),status:"active",chargeState:"storage",lastUsed:null,
+    lastCharged:null,irLog:[]},o));}
+  save();closeSheet();render();toast(id?"Saved":"Pack added");
+}
+
+/* ---------- quads ---------- */
+function renderQuads(){
+  let h=`<div class="tabhead"><div><h2>Quads</h2></div><div class="sub">${S.quads.length} in the hangar</div></div>`;
+  if(!S.quads.length){
+    h+=`<div class="empty"><div class="big"><svg viewBox="0 0 64 64" width="76" height="76" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 18 46 46M46 18 18 46"/><circle cx="14" cy="14" r="7"/><circle cx="50" cy="14" r="7"/><circle cx="14" cy="50" r="7"/><circle cx="50" cy="50" r="7"/><rect x="25" y="25" width="14" height="14" rx="3"/></svg></div><h3>No quads yet</h3>
+      <p>Save each build's PIDs, rates and filters so you never lose a dialled-in tune.</p>
+      <button class="btn primary" style="max-width:220px;margin:0 auto" onclick="editQuad()">Add first quad</button></div>`;
+    $("#view").innerHTML=h;return;
+  }
+  h+=S.quads.map(quadCard).join("");
+  $("#view").innerHTML=h;
+}
+function quadCard(q){
+  const t=q.tune||{};
+  const specs=[q.frameSize,q.motors,q.props,q.firmware].filter(Boolean);
+  return `<div class="card" onclick="openQuad('${q.id}')">
+    <div class="accent" style="background:var(--blu)"></div>
+    <div class="crow"><div><div class="ctitle">${esc(q.name)}</div>
+      <div class="cspec">${specs.map(esc).join(" · ")||"no specs yet"}</div></div></div>
+    ${renderPidGrid(t)}
+    ${renderRateTags(t)}
+    ${q.history&&q.history.length?`<div class="meta"><span>updated <b>${q.history[0].date}</b></span><span>${q.history.length} log${q.history.length>1?"s":""}</span></div>`:""}
+  </div>`;
+}
+function renderPidGrid(t){
+  const p=t.pid||{};const ax=["roll","pitch","yaw"];
+  const cell=(a,k)=>`<div>${(p[a]&&p[a][k]!=null&&p[a][k]!=="")?p[a][k]:"—"}</div>`;
+  return `<div class="pidgrid">
+    <div class="hd"></div><div class="hd">P</div><div class="hd">I</div><div class="hd">D</div>
+    ${ax.map(a=>`<div class="axis">${a[0].toUpperCase()+a.slice(1)}</div>${cell(a,"p")}${cell(a,"i")}${cell(a,"d")}`).join("")}
+  </div>`;
+}
+function renderRateTags(t){
+  const r=t.rates||{};const tags=[];
+  if(r.type)tags.push(`<span class="tag">${esc(r.type)}</span>`);
+  if(r.rcRoll||r.rcPitch||r.rcYaw)tags.push(`<span class="tag">${(r.type==='Actual'||r.type==='QuickRates')?'Center':'RC'} <b>${r.rcRoll||"–"}/${r.rcPitch||"–"}/${r.rcYaw||"–"}</b></span>`);
+  if(r.superRoll||r.superPitch||r.superYaw)tags.push(`<span class="tag">${(r.type==='Actual'||r.type==='QuickRates')?'Max':'Super'} <b>${r.superRoll||"–"}/${r.superPitch||"–"}/${r.superYaw||"–"}</b></span>`);
+  if(r.expoRoll||r.expoPitch||r.expoYaw)tags.push(`<span class="tag">Expo <b>${r.expoRoll||"–"}/${r.expoPitch||"–"}/${r.expoYaw||"–"}</b></span>`);
+  if(t.filters)tags.push(`<span class="tag">filters set</span>`);
+  return tags.length?`<div class="taglist">${tags.join("")}</div>`:"";
+}
+function openQuad(id){
+  const q=S.quads.find(x=>x.id===id);if(!q)return;
+  const specs=[["Frame",q.frameSize],["Firmware",q.firmware],["Motors",q.motors],["Props",q.props]].filter(x=>x[1]);
+  const log=(q.history||[]).map(e=>`<div class="ci"><span class="d">${e.date}</span><span class="t">${esc(e.note)}</span></div>`).join("")
+    ||`<div class="hint">No change log yet.</div>`;
+  openSheet(`<h3>${esc(q.name)}</h3>
+    <div class="sh-sub">${specs.map(s=>s[0]+": "+esc(s[1])).join(" · ")||"No specs set"}</div>
+    ${renderPidGrid(q.tune||{})}
+    ${renderRateTags(q.tune||{})}
+    ${(q.tune&&q.tune.filters)?`<div class="sectlabel">Filters</div><div class="card" style="background:var(--card2);margin:0 0 4px">${esc(q.tune.filters)}</div>`:""}
+    ${(q.tune&&q.tune.notes)?`<div class="sectlabel">Tune notes</div><div class="card" style="background:var(--card2);margin:0 0 4px">${esc(q.tune.notes)}</div>`:""}
+    <div class="sectlabel">Change log</div>
+    <div class="changelog" style="border:none;padding-top:0">${log}</div>
+    <button class="linkbtn" onclick="addLog('${q.id}')">+ Add log entry</button>
+    <div class="divider"></div>
+    <div class="btnrow"><button class="btn primary" onclick="editQuad('${q.id}')">Edit tune</button>
+    <button class="btn ghost" onclick="closeSheet()">Close</button></div>
+    <button class="btn ghost" style="width:100%;margin-top:10px" onclick="exportQuadTune('${q.id}')">⬇ Export quad + CLI backup (PitBox file)</button>
+    <button class="btn ghost" style="width:100%;margin-top:10px" onclick="openTag('q','${q.id}')">▦ QR / NFC tag</button>
+    <div class="sectlabel">Drone CLI Backup</div>
+    <div id="cliStatus" class="hint" style="margin-bottom:9px">${(q.tune&&q.tune.cliDiff)?('✓ CLI backup ('+esc(q.tune.cliKind||'diff all')+') saved '+esc(q.tune.cliDiffDate||'')+' via '+esc(q.tune.cliLink||'USB')+(cliBoard(q.tune.cliDiff)?' · board '+esc(cliBoard(q.tune.cliDiff)):'')+' — '+q.tune.cliDiff.split('\n').length+' lines. Full drone config: PIDs, D Max, Feedforward, filters, rates, modes, OSD, VTX, ports.'):'No CLI backup yet. Back up pulls the complete Betaflight config (diff all) off the flight controller so the whole drone can be restored.'}</div>
+    <div class="btnrow">
+      <button class="btn ghost" style="flex:1" onclick="backupFullTune('${q.id}','usb')">⬇ Back up · USB</button>
+      <button class="btn ghost ble-btn" style="flex:1" onclick="backupFullTune('${q.id}','ble')">✻ BT</button>
+    </div>
+    ${(q.tune&&q.tune.cliDiff)?`<button class="btn danger" style="width:100%;margin-top:9px" onclick="doRestore('${q.id}')">⬆ Restore CLI backup to FC</button>
+    <button class="btn ghost" style="width:100%;margin-top:9px" onclick="exportCliTxt('${q.id}')">⬇ Export Betaflight CLI file (.txt)</button>`:''}
+    <label class="btn ghost" style="display:block;text-align:center;width:100%;margin-top:9px;cursor:pointer">⬆ Load Betaflight CLI file
+      <input type="file" accept=".txt,text/plain" style="display:none" onchange="loadCliFile('${q.id}',event)"></label>
+    <button class="btn danger" style="width:100%;margin-top:14px;background:none" onclick="deleteQuad('${q.id}')">Delete quad</button>
+  `);
+}
+function addLog(id){
+  const q=S.quads.find(x=>x.id===id);if(!q)return;
+  openSheet(`<h3>Add log entry</h3><div class="sh-sub">Note a tune change or field observation for ${esc(q.name)}.</div>
+    <div class="fld"><label>What changed?</label><textarea id="lg_note" placeholder="e.g. Dropped D on pitch to 38, props feel less hot"></textarea></div>
+    <div class="fld"><label>Date</label><input id="lg_date" type="date" value="${today()}"></div>
+    <div class="btnrow"><button class="btn primary" onclick="saveLog('${q.id}')">Save</button>
+    <button class="btn ghost" onclick="openQuad('${q.id}')">Back</button></div>`);
+}
+function saveLog(id){const q=S.quads.find(x=>x.id===id);if(!q)return;
+  const note=$("#lg_note").value.trim();if(!note){toast("Add a note");return;}
+  q.history=q.history||[];q.history.unshift({date:$("#lg_date").value||today(),note});
+  save();openQuad(id);toast("Logged");}
+function deleteQuad(id){S.quads=S.quads.filter(x=>x.id!==id);save();closeSheet();render();toast("Quad deleted");}
+
+function editQuad(id){
+  pendingCliDiff=null;
+  const q=id?S.quads.find(x=>x.id===id):null;
+  const d=q||{};const t=d.tune||{};const p=t.pid||{};const r=t.rates||{};
+  const pidRow=(a)=>`<div class="pidinput">
+    <div class="al">${a[0].toUpperCase()}</div>
+    <input type="number" inputmode="numeric" id="p_${a}_p" value="${(p[a]&&p[a].p)||""}">
+    <input type="number" inputmode="numeric" id="p_${a}_i" value="${(p[a]&&p[a].i)||""}">
+    <input type="number" inputmode="numeric" id="p_${a}_d" value="${(p[a]&&p[a].d)||""}"></div>`;
+  openSheet(`<h3>${q?"Edit tune":"Add quad"}</h3>
+    <div class="sh-sub">${q?"":"Start with the basics — you can fill the tune in later."}</div>
+    <div class="btnrow" style="margin-bottom:6px">
+      <button type="button" class="btn ghost" style="flex:1" onclick="connectFC('usb')">⇄ USB</button>
+      <button type="button" class="btn ghost ble-btn" style="flex:1" onclick="connectFC('ble')">✻ Bluetooth</button>
+    </div>
+    <div id="fcStatus" class="hint" style="margin:-2px 0 13px">Reads name, firmware & PIDs and takes a full Drone CLI Backup (OSD, modes, filters — everything). Plug the quad in by USB (OTG on the phone), props off. Close Betaflight/SpeedyBee first.</div>
+    <div class="fld"><label>Name</label><input id="q_name" value="${esc(d.name||"")}" placeholder="e.g. 5&quot; Apex / Source One"></div>
+    <div class="row2">
+      <div class="fld"><label>Frame size</label><input id="q_frame" value="${esc(d.frameSize||"")}" placeholder='5"'></div>
+      <div class="fld"><label>Firmware</label><input id="q_fw" value="${esc(d.firmware||"")}" placeholder="BF 4.5.1"></div>
+    </div>
+    <div class="row2">
+      <div class="fld"><label>Motors</label><input id="q_motors" value="${esc(d.motors||"")}" placeholder="2207 1950kv"></div>
+      <div class="fld"><label>Props</label><input id="q_props" value="${esc(d.props||"")}" placeholder="Gemfan 51466"></div>
+    </div>
+    <div class="sectlabel">PID</div>
+    <div class="pidinput" style="margin-bottom:4px"><div class="al"></div><div class="hh">P</div><div class="hh">I</div><div class="hh">D</div></div>
+    ${pidRow("roll")}${pidRow("pitch")}${pidRow("yaw")}
+    <div class="sectlabel">Rates</div>
+    <div class="fld"><label>Rates type</label>
+      <div class="seg" id="q_ratetype">${["Actual","Betaflight","QuickRates","KISS","Raceflight"].map(x=>`<button type="button" data-v="${x}" class="${(r.type||'Actual')===x?'on':''}" onclick="segPick('q_ratetype','${x}')">${x}</button>`).join("")}</div></div>
+    <div class="fld"><label>RC / Center rate — R / P / Y</label><div class="row3">
+      <input id="r_rc_r" inputmode="decimal" value="${r.rcRoll||""}" placeholder="R">
+      <input id="r_rc_p" inputmode="decimal" value="${r.rcPitch||""}" placeholder="P">
+      <input id="r_rc_y" inputmode="decimal" value="${r.rcYaw||""}" placeholder="Y"></div></div>
+    <div class="fld"><label>Super / Max rate — R / P / Y</label><div class="row3">
+      <input id="r_su_r" inputmode="decimal" value="${r.superRoll||""}" placeholder="R">
+      <input id="r_su_p" inputmode="decimal" value="${r.superPitch||""}" placeholder="P">
+      <input id="r_su_y" inputmode="decimal" value="${r.superYaw||""}" placeholder="Y"></div></div>
+    <div class="fld"><label>Expo — R / P / Y</label><div class="row3">
+      <input id="r_ex_r" inputmode="decimal" value="${r.expoRoll||""}" placeholder="R">
+      <input id="r_ex_p" inputmode="decimal" value="${r.expoPitch||""}" placeholder="P">
+      <input id="r_ex_y" inputmode="decimal" value="${r.expoYaw||""}" placeholder="Y"></div></div>
+    <div class="sectlabel">Filters & notes</div>
+    <div class="fld"><label>Filters</label><textarea id="q_filters" placeholder="Gyro LPF, D-term dynamic notch, RPM filtering…">${esc(t.filters||"")}</textarea></div>
+    <div class="fld"><label>Tune notes</label><textarea id="q_notes" placeholder="How it flies, what to try next…">${esc(t.notes||"")}</textarea></div>
+    <div class="btnrow"><button class="btn primary" onclick="saveQuad('${q?q.id:""}')">${q?"Save tune":"Add quad"}</button>
+    <button class="btn ghost" onclick="closeSheet()">Cancel</button></div>`);
+  segState.q_ratetype=r.type||"Actual";
+}
+function v(id){return $("#"+id)?$("#"+id).value.trim():"";}
+function saveQuad(id){
+  const name=v("q_name")||"Unnamed quad";
+  const pid={};["roll","pitch","yaw"].forEach(a=>{pid[a]={p:v("p_"+a+"_p"),i:v("p_"+a+"_i"),d:v("p_"+a+"_d")};});
+  const rates={type:segState.q_ratetype||"Actual",
+    rcRoll:v("r_rc_r"),rcPitch:v("r_rc_p"),rcYaw:v("r_rc_y"),
+    superRoll:v("r_su_r"),superPitch:v("r_su_p"),superYaw:v("r_su_y"),
+    expoRoll:v("r_ex_r"),expoPitch:v("r_ex_p"),expoYaw:v("r_ex_y")};
+  const tune={pid,rates,filters:v("q_filters"),notes:v("q_notes")};
+  const prevQ=id?S.quads.find(x=>x.id===id):null;
+  if(prevQ&&prevQ.tune&&prevQ.tune.cliDiff){tune.cliDiff=prevQ.tune.cliDiff;tune.cliDiffDate=prevQ.tune.cliDiffDate;tune.cliLink=prevQ.tune.cliLink;tune.cliStamp=prevQ.tune.cliStamp;tune.cliKind=prevQ.tune.cliKind;}
+  const gotFull=!!pendingCliDiff;
+  if(pendingCliDiff){tune.cliDiff=pendingCliDiff.diff;tune.cliDiffDate=pendingCliDiff.date;tune.cliLink=pendingCliDiff.link;tune.cliStamp=pendingCliDiff.stamp;tune.cliKind=pendingCliDiff.kind;pendingCliDiff=null;}
+  const o={name,frameSize:v("q_frame"),firmware:v("q_fw"),motors:v("q_motors"),props:v("q_props"),tune};
+  if(id){const q=S.quads.find(x=>x.id===id);Object.assign(q,o);
+    q.history=q.history||[];q.history.unshift({date:today(),note:gotFull?"Tune updated + CLI backup":"Tune updated"});}
+  else{S.quads.push(Object.assign({id:uid(),history:[{date:today(),note:gotFull?"Quad added + CLI backup":"Quad added"}]},o));}
+  save();closeSheet();render();toast(id?"Tune saved":"Quad added");
+}
+
+/* ---------- flight controller auto-fill (MSP over Web Serial OR WebUSB/OTG) ---------- */
+let fcInfo=null, pendingCliDiff=null;
+// MSP works over any transport exposing async write(bytes) / read()->Uint8Array|null / close()
+function makeMSP(t){
+  let buf=new Uint8Array(0);
+  const cat=(a,b)=>{const c=new Uint8Array(a.length+b.length);c.set(a);c.set(b,a.length);return c;};
+  async function send(cmd){await t.write(new Uint8Array([0x24,0x4D,0x3C,0,cmd,cmd&0xff]));}
+  function extract(){
+    for(let i=0;i+5<buf.length;i++){
+      if(buf[i]===0x24&&buf[i+1]===0x4D&&buf[i+2]===0x3E){
+        const size=buf[i+3],cmd=buf[i+4],end=i+5+size+1;
+        if(buf.length<end)return null;
+        const payload=buf.slice(i+5,i+5+size);buf=buf.slice(end);return{cmd,payload};
+      }
+    }
+    return null;
+  }
+  async function query(cmd){
+    await send(cmd);
+    for(;;){
+      const f=extract();if(f&&f.cmd===cmd)return f.payload;
+      const chunk=await t.read();
+      if(chunk===null)throw new Error('closed');
+      if(chunk.length)buf=cat(buf,chunk);
+    }
+  }
+  const dec=new TextDecoder();
+  return{
+    read:async c=>Array.from(await query(c)),
+    readString:async c=>dec.decode(await query(c)),
+    close:()=>t.close()
+  };
+}
+// Transport 1: Web Serial (desktop Chrome/Edge)
+function serialTransport(port){
+  const w=port.writable.getWriter(),r=port.readable.getReader();
+  return{
+    write:d=>w.write(d),
+    read:async()=>{const x=await r.read();return x.done?null:x.value;},
+    async close(){try{await r.cancel();}catch(e){}try{r.releaseLock();}catch(e){}try{await w.close();}catch(e){}try{w.releaseLock();}catch(e){}try{await port.close();}catch(e){}}
+  };
+}
+// Transport 2: WebUSB CDC-ACM (Android OTG)
+function usbTransport(device,ifNum,epIn,epOut){
+  return{
+    write:d=>device.transferOut(epOut,d),
+    async read(){
+      const res=await device.transferIn(epIn,64);
+      if(res.status==='stall'){try{await device.clearHalt('in',epIn);}catch(e){}return new Uint8Array(0);}
+      const d=res.data;return new Uint8Array(d.buffer,d.byteOffset,d.byteLength);
+    },
+    async close(){try{await device.releaseInterface(ifNum);}catch(e){}try{await device.close();}catch(e){}}
+  };
+}
+async function openUSB(){
+  const device=await navigator.usb.requestDevice({filters:[
+    {vendorId:0x0483},{vendorId:0x1a86},{vendorId:0x10c4},{vendorId:0x0403},{vendorId:0x2e3c},{vendorId:0x16c0}
+  ]});
+  await device.open();
+  if(!device.configuration)await device.selectConfiguration(1);
+  let dataIf=null,ctrlIf=null,epIn=null,epOut=null;
+  for(const iface of device.configuration.interfaces){
+    const alt=iface.alternates[0];
+    if(alt.interfaceClass===10){dataIf=iface.interfaceNumber;
+      for(const ep of alt.endpoints){if(ep.direction==='in')epIn=ep.endpointNumber;else epOut=ep.endpointNumber;}}
+    else if(alt.interfaceClass===2){ctrlIf=iface.interfaceNumber;}
+  }
+  if(dataIf===null){ // fallback: any interface with bulk in+out
+    for(const iface of device.configuration.interfaces){
+      const alt=iface.alternates[0];let gi=null,go=null;
+      for(const ep of alt.endpoints){if(ep.type==='bulk'){if(ep.direction==='in')gi=ep.endpointNumber;else go=ep.endpointNumber;}}
+      if(gi!=null&&go!=null){dataIf=iface.interfaceNumber;epIn=gi;epOut=go;break;}
+    }
+  }
+  if(dataIf===null)throw new Error('No serial interface on that device');
+  await device.claimInterface(dataIf);
+  const ci=(ctrlIf!=null?ctrlIf:dataIf);
+  try{await device.controlTransferOut({requestType:'class',recipient:'interface',request:0x22,value:0x03,index:ci});}catch(e){} // DTR+RTS on
+  try{await device.controlTransferOut({requestType:'class',recipient:'interface',request:0x20,value:0x00,index:ci},new Uint8Array([0x00,0xC2,0x01,0x00,0x00,0x00,0x08]));}catch(e){} // 115200 8N1
+  return usbTransport(device,dataIf,epIn,epOut);
+}
+// Transport 3: Web Bluetooth (BLE serial — Nordic UART or HM-10), Android + desktop Chrome
+function bleTransport(server,rx,tx){
+  const q=[];let waiter=null;
+  tx.addEventListener('characteristicvaluechanged',e=>{
+    const v=new Uint8Array(e.target.value.buffer.slice(0));
+    if(waiter){const w=waiter;waiter=null;w(v);}else q.push(v);
+  });
+  return{
+    write:d=>(rx.writeValueWithoutResponse?rx.writeValueWithoutResponse(d):rx.writeValue(d)),
+    read:()=>new Promise(res=>{if(q.length)res(q.shift());else waiter=res;}),
+    readT(ms){return new Promise(res=>{if(q.length)return res(q.shift());const w=v=>{clearTimeout(tm);res(v);};const tm=setTimeout(()=>{if(waiter===w)waiter=null;res('__idle__');},ms);waiter=w;});},
+    async close(){try{await tx.stopNotifications();}catch(e){}try{server.disconnect();}catch(e){}}
+  };
+}
+async function openBLE(){
+  const NUS='6e400001-b5a3-f393-e0a9-e50e24dcca9e',
+        RXU='6e400002-b5a3-f393-e0a9-e50e24dcca9e',
+        TXU='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+  const dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[NUS,0xffe0]});
+  const server=await dev.gatt.connect();
+  let rx,tx;
+  try{const s=await server.getPrimaryService(NUS);rx=await s.getCharacteristic(RXU);tx=await s.getCharacteristic(TXU);}
+  catch(e){const s=await server.getPrimaryService(0xffe0);const c=await s.getCharacteristic(0xffe1);rx=c;tx=c;}
+  await tx.startNotifications();
+  return bleTransport(server,rx,tx);
+}
+// Transport 4: native Android USB-serial via the PitboxSerial Capacitor plugin (reliable OTG)
+function capIsNative(){return !!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());}
+async function openCapSerial(){
+  const C=window.Capacitor;const P=(C&&C.Plugins&&C.Plugins.PitboxSerial)?C.Plugins.PitboxSerial:(C&&C.registerPlugin?C.registerPlugin('PitboxSerial'):null);
+  if(!P)throw new Error('No native serial plugin');
+  const q=[];let waiter=null;
+  const sub=await P.addListener('data',ev=>{
+    const bytes=Uint8Array.from(atob(ev.data),c=>c.charCodeAt(0));
+    if(waiter){const w=waiter;waiter=null;w(bytes);}else q.push(bytes);
+  });
+  await P.connect();
+  return{
+    write:async d=>{await P.write({data:btoa(String.fromCharCode.apply(null,d))});},
+    read:()=>new Promise(res=>{if(q.length)res(q.shift());else waiter=res;}),
+    readT(ms){return new Promise(res=>{if(q.length)return res(q.shift());const w=v=>{clearTimeout(tm);res(v);};const tm=setTimeout(()=>{if(waiter===w)waiter=null;res('__idle__');},ms);waiter=w;});},
+    async close(){try{await sub.remove();}catch(e){}try{await P.disconnect();}catch(e){}}
+  };
+}
+function cliVal(diff,key){const m=diff.match(new RegExp('^set '+key+' = (.*)$','m'));return m?m[1].trim():null;}
+function fillFromCli(diff){
+  const ver=(diff.match(/^# Betaflight \/ \S+ \(\S+\) (\S+)/m)||[])[1];
+  const bn=(diff.match(/^board_name (\S+)/m)||[])[1];
+  if(ver||bn)fcSet('q_fw','Betaflight '+(ver||'')+(bn?' / '+bn:''));
+  const kv=cliVal(diff,'motor_kv');
+  if(kv){const el=document.getElementById('q_motors');const cur=(el&&el.value)||'';if(!/KV/i.test(cur))fcSet('q_motors',kv+'KV'+(cur?' · '+cur:''));}
+  const ax=['roll','pitch','yaw'];
+  const ff=ax.map(a=>cliVal(diff,'f_'+a)), dm=ax.map(a=>cliVal(diff,'d_max_'+a));
+  const extra=[];
+  if(ff.some(v=>v!==null))extra.push('FF '+ff.map(v=>v===null?'def':v).join('/'));
+  if(dm.some(v=>v!==null))extra.push('D max '+dm.map(v=>v===null?'def':v).join('/'));
+  const nEl=document.getElementById('q_notes');
+  if(nEl&&extra.length&&nEl.value.indexOf('FF ')<0)nEl.value=(nEl.value?nEl.value+' · ':'From FC: ')+extra.join(' · ');
+  const fk=['gyro_lpf1_static_hz','gyro_lpf2_static_hz','gyro_lpf1_dyn_min_hz','gyro_lpf1_dyn_max_hz','dterm_lpf1_static_hz','dterm_lpf1_dyn_min_hz','dterm_lpf1_dyn_max_hz','dyn_notch_count','dyn_notch_q','dyn_notch_min_hz','dyn_notch_max_hz','rpm_filter_harmonics','rpm_filter_q','rpm_filter_min_hz','simplified_gyro_filter','simplified_dterm_filter'];
+  const fl=fk.map(k=>{const v=cliVal(diff,k);return v===null?null:k.replace(/_hz$/,'')+' '+v;}).filter(Boolean);
+  const fEl=document.getElementById('q_filters');
+  if(fEl&&!fEl.value&&fl.length)fEl.value='Changed from defaults: '+fl.join(' · ');
+}
+function escName(v){return ({0:'PWM',1:'Oneshot125',2:'Oneshot42',3:'Multishot',4:'Brushed',5:'DShot150',6:'DShot300',7:'DShot600',8:'DShot1200'})[v]||'';}
+function mixerName(v){return ({1:'Tri',2:'Quad +',3:'Quad X',4:'Bicopter',16:'Hex +',17:'Hex X',26:'Octo X'})[v]||('Mixer '+v);}
+function fcSet(id,val){const el=document.getElementById(id);if(!el||val==null)return;
+  if(typeof val==='number'){if(!isNaN(val))el.value=val;return;}
+  const s=String(val).trim();if(s!=='')el.value=s;}
+async function connectFC(mode){
+  mode=mode||'usb';
+  const st=document.getElementById('fcStatus');
+  const set=(m,c)=>{if(st){st.textContent=m;st.style.color=c||'var(--mut)';}};
+  let transport,msp,linkLabel='USB';
+  try{
+    if(mode==='ble'){
+      linkLabel='Bluetooth';
+      if(!('bluetooth' in navigator)){set('Bluetooth needs Chrome (Android or desktop) — iPhone Safari can’t do Web Bluetooth. Try USB, or enter the tune by hand.','var(--yel)');return;}
+      set('Pick your Bluetooth link (ESP / ELRS backpack / SpeedyBee)…');
+      transport=await openBLE();
+    }else if(capIsNative()){
+      set('Opening USB (native OTG)…');
+      linkLabel='USB-OTG';
+      transport=await openCapSerial();
+    }else{
+      const hasSerial=('serial' in navigator),hasUSB=('usb' in navigator);
+      if(!hasSerial&&!hasUSB){set('This browser can’t reach USB. iPhone can’t at all; on Android use Chrome; on a computer use Chrome/Edge. Try Bluetooth, or enter by hand.','var(--yel)');return;}
+      if(hasSerial){
+        set('Pick your flight controller’s port…');
+        const port=await navigator.serial.requestPort();
+        await port.open({baudRate:115200});
+        transport=serialTransport(port);
+      }else{
+        set('Pick your flight controller (USB-OTG)…');
+        linkLabel='USB-OTG';transport=await openUSB();
+      }
+    }
+    set('Reading tune from the FC…','var(--cyan)');
+    msp=makeMSP(transport);
+    const data=await Promise.race([
+      (async()=>{
+        const variant=await msp.readString(2);                   // MSP_FC_VARIANT
+        let ver=[];try{ver=await msp.read(3);}catch(e){}          // MSP_FC_VERSION
+        let name='';try{name=await msp.readString(10);}catch(e){} // MSP_NAME
+        let pid=[];try{pid=await msp.read(112);}catch(e){}        // MSP_PID
+        let rc=[];try{rc=await msp.read(111);}catch(e){}          // MSP_RC_TUNING
+        let board='';try{const bi=await msp.read(4);board=String.fromCharCode(bi[0]||0,bi[1]||0,bi[2]||0,bi[3]||0);}catch(e){}       // MSP_BOARD_INFO
+        let motorCount=0,poles=0;try{const mc=await msp.read(131);motorCount=mc[6]||0;poles=mc[7]||0;}catch(e){}                      // MSP_MOTOR_CONFIG
+        let esc='';try{const ac=await msp.read(90);esc=escName(ac[3]);}catch(e){}                                                     // MSP_ADVANCED_CONFIG
+        let cells=0;try{const bs=await msp.read(130);cells=bs[0]||0;}catch(e){}                                                       // MSP_BATTERY_STATE
+        let mixer=0;try{const mx=await msp.read(42);mixer=mx[0]||0;}catch(e){}                                                        // MSP_MIXER_CONFIG
+        return{variant,ver,name,pid,rc,board,motorCount,poles,esc,cells,mixer};
+      })(),
+      new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),9000))
+    ]);
+    const clean=s=>(s||'').replace(/\0/g,'').trim();
+    const nm=clean(data.name);if(nm)fcSet('q_name',nm);
+    let fwStr='';
+    if(data.variant){fwStr=clean(data.variant);
+      if(data.ver&&data.ver.length>=3)fwStr+=' '+data.ver[0]+'.'+data.ver[1]+'.'+data.ver[2];}
+    const bd=clean(data.board);
+    if(bd)fwStr=(fwStr?fwStr+' / ':'')+bd;
+    if(fwStr)fcSet('q_fw',fwStr);
+    // hardware facts the FC actually knows (not stator size / KV — that isn't stored on the FC)
+    const mp=[];
+    if(data.motorCount)mp.push(data.motorCount+' motors');
+    if(data.poles)mp.push(data.poles+'-pole');
+    if(data.esc)mp.push(data.esc);
+    if(mp.length)fcSet('q_motors',mp.join(' · '));
+    const det=[];
+    if(data.mixer)det.push(mixerName(data.mixer));
+    if(data.cells)det.push(data.cells+'S detected');
+    if(data.esc)det.push('ESC '+data.esc);
+    if(det.length){const nEl=document.getElementById('q_notes');if(nEl&&!nEl.value)nEl.value='From FC: '+det.join(' · ');}
+    if(data.pid&&data.pid.length>=9){['roll','pitch','yaw'].forEach((a,i)=>{
+      fcSet('p_'+a+'_p',data.pid[i*3]);fcSet('p_'+a+'_i',data.pid[i*3+1]);fcSet('p_'+a+'_d',data.pid[i*3+2]);});}
+    if(data.rc&&data.rc.length>=5){
+      const rc=data.rc;
+      const rtype=({0:'Betaflight',1:'Raceflight',2:'KISS',3:'Actual',4:'QuickRates'})[rc.length>22?rc[22]:0]||'Betaflight';
+      const rcR=rc[0],exR=rc[1],srR=rc[2],srP=rc[3],srY=rc[4];
+      const exY=rc.length>10?rc[10]:exR, rcY=rc.length>11?rc[11]:rcR, rcP=rc.length>12?rc[12]:rcR, exP=rc.length>13?rc[13]:exR;
+      const big=rtype==='Actual'||rtype==='QuickRates';               // Actual/Quick show deg/s like Betaflight (18 -> 180)
+      const fR=v=>big?String(v*10):(v/100).toFixed(2), fE=v=>(v/100).toFixed(2);
+      fcSet('r_rc_r',fR(rcR));fcSet('r_rc_p',fR(rcP));fcSet('r_rc_y',fR(rcY));
+      fcSet('r_su_r',fR(srR));fcSet('r_su_p',fR(srP));fcSet('r_su_y',fR(srY));
+      fcSet('r_ex_r',fE(exR));fcSet('r_ex_p',fE(exP));fcSet('r_ex_y',fE(exY));
+      if(document.getElementById('q_ratetype'))segPick('q_ratetype',rtype);}
+    const who=clean(data.variant)||'FC';
+    fcInfo={link:linkLabel,name:(nm||who),variant:who,fw:fwStr,at:Date.now()};
+    document.body.classList.add('fc-on');
+    let cliNote='';
+    try{
+      const t=buffered(transport);
+      set('Reading full config (diff all)…','var(--cyan)');
+      await t.write(new TextEncoder().encode('#'));
+      let banner=await cliDrain(t,1200,5000);
+      if(!banner.length){await t.write(new TextEncoder().encode('\r\n#\r\n'));banner=await cliDrain(t,1500,5000);}
+      const raw=await cliSend(t,'diff all',2500,60000);
+      const diff=cliClean(raw,'diff all');
+      try{await t.write(new TextEncoder().encode('exit\r\n'));}catch(e){}
+      if(diff.length>=40&&/(^|\n)(set |feature |profile |rateprofile )/.test(diff)){
+        pendingCliDiff={diff,date:today(),link:linkLabel,stamp:nowStamp(),kind:'diff all'};
+        fillFromCli(diff);
+        cliNote=' + CLI backup ('+diff.split('\n').length+' lines)';
+      }else cliNote=' — CLI backup failed [CLI '+banner.length+'B · diff '+raw.length+'B]';
+    }catch(e){cliNote=' — CLI backup failed ('+((e&&e.message)||e)+')';}
+    set('✓ Read from '+who+cliNote+'. Check the values, then Save.','var(--grn)');
+  }catch(e){
+    const m=String((e&&e.message)||e);
+    if(m.indexOf('timeout')>=0) set('Timed out talking to the FC. Close Betaflight Configurator / SpeedyBee or any app holding the port, then retry.','var(--red)');
+    else if(m.indexOf('No device')>=0||m.indexOf('No port')>=0||m.indexOf('cancel')>=0||m.indexOf('selected')>=0||m.indexOf('chosen')>=0) set('Nothing selected.','var(--mut)');
+    else if(m.indexOf('claim')>=0||m.indexOf('Access')>=0) set('Android grabbed the port before the browser could. WebUSB can’t always get OTG access — a native app is the reliable route for phone USB.','var(--yel)');
+    else set('Couldn’t connect: '+m+'. If PitBox is embedded, open it in its own browser tab and retry.','var(--red)');
+  }finally{
+    try{if(msp)await msp.close();}catch(e){}
+  }
+}
+function disconnectFC(){fcInfo=null;document.body.classList.remove('fc-on');openMenu();toast('Disconnected');}
+
+/* ---------- quad tune backup / restore ---------- */
+// one save path for every platform: native app -> Downloads/PitBox + share sheet; browser -> artifact download or blob
+async function saveFile(filename,data,label,mime){
+  mime=mime||'application/json';
+  if(capIsNative()){
+    const C=window.Capacitor;
+    const P=(C.Plugins&&C.Plugins.PitboxSerial)||(C.registerPlugin?C.registerPlugin('PitboxSerial'):null);
+    try{const r=await P.saveText({filename,data,share:true,mime});toast('✓ Saved to '+((r&&r.path)||'Downloads'));}
+    catch(e){toast('⚠ Save failed: '+((e&&e.message)||e));}
+    return;
+  }
+  try{
+    if(typeof claude!=='undefined'&&claude.use){const dl=await claude.use('downloads');if(dl){await dl.save({filename,data});toast('✓ '+label+' saved');return;}}
+  }catch(e){toast('Save cancelled');return;}
+  const blob=new Blob([data],{type:mime});const el=document.createElement('a');
+  el.href=URL.createObjectURL(blob);el.download=filename;el.click();toast('✓ '+label+' downloaded');
+}
+function nowStamp(){const d=new Date(),z=n=>String(n).padStart(2,'0');return d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+'_'+z(d.getHours())+z(d.getMinutes())+z(d.getSeconds());}
+function cliKind(txt){return /(^|\n)defaults nosave/.test(txt)?'diff all':'dump';}
+function cliBoard(txt){return (txt.match(/^board_name (\S+)/m)||[])[1]||'';}
+// file name + content exactly as Betaflight Configurator saves from its CLI tab
+async function exportCliTxt(id){
+  const q=S.quads.find(x=>x.id===id);if(!q||!q.tune||!q.tune.cliDiff){toast('No CLI backup on this quad yet');return;}
+  const t=q.tune.cliDiff;
+  const craft=((t.match(/^set craft_name = (.+)$/m)||[])[1]||q.name||'QUAD').trim().toUpperCase().replace(/[^A-Z0-9_-]+/g,'_');
+  const board=cliBoard(t)||'UNKNOWN';
+  const stamp=q.tune.cliStamp||((q.tune.cliDiffDate||today()).replace(/-/g,'')+'_000000');
+  const fn='BTFL_cli_'+craft+'_'+stamp+'_'+board+'.txt';
+  await saveFile(fn,'# \n# '+(q.tune.cliKind||cliKind(t))+'\n\n'+t.replace(/\s+$/,'')+'\n\n# \n','Betaflight CLI file','text/plain');
+}
+// load a Betaflight CLI file (diff all or dump, from Configurator or PitBox) as this quad's backup
+function loadCliFile(id,ev){
+  const f=ev.target.files[0];if(!f)return;const r=new FileReader();
+  r.onload=()=>{
+    let t=String(r.result).replace(/\r/g,'');
+    t=t.replace(/^(#\s*\n)?#\s*(diff all|diff|dump all|dump)\s*\n/,'').replace(/\n#\s*$/,'').trim();
+    if(!/(^|\n)(set |feature |profile |rateprofile )/.test(t)){toast('⚠ Not a Betaflight CLI file');return;}
+    const q=S.quads.find(x=>x.id===id);if(!q)return;
+    q.tune=q.tune||{};q.tune.cliDiff=t;q.tune.cliDiffDate=today();q.tune.cliStamp=nowStamp();q.tune.cliLink='File';q.tune.cliKind=cliKind(t);
+    q.history=q.history||[];q.history.unshift({date:today(),note:'Loaded Betaflight CLI file ('+q.tune.cliKind+', '+f.name+')'});
+    save();openQuad(id);toast('✓ Loaded '+q.tune.cliKind+' — '+t.split('\n').length+' lines');
+  };
+  r.readAsText(f);
+}
+async function exportQuadTune(id){
+  const q=S.quads.find(x=>x.id===id);if(!q)return;
+  const out={pitboxTune:1,name:q.name,frameSize:q.frameSize,firmware:q.firmware,motors:q.motors,props:q.props,tune:q.tune};
+  const filename='pitbox-tune-'+((q.name||'quad').replace(/[^a-z0-9]+/gi,'-').toLowerCase())+'-'+today()+'.json';
+  await saveFile(filename,JSON.stringify(out,null,2),'Tune');
+}
+function importQuadTune(e){
+  const f=e.target.files[0];if(!f)return;const r=new FileReader();
+  r.onload=()=>{try{const p=JSON.parse(r.result);
+    if(!p.tune&&!p.pitboxTune)throw 0;
+    S.quads.push({id:uid(),name:(p.name||'Imported quad'),frameSize:p.frameSize||'',firmware:p.firmware||'',
+      motors:p.motors||'',props:p.props||'',tune:p.tune||{},history:[{date:today(),note:'Imported from PitBox file'}]});
+    save();closeSheet();go('quads');toast('Tune restored');
+  }catch(_){toast('⚠ Not a valid PitBox quad file');}};
+  r.readAsText(f);
+}
+
+/* ---------- full-tune backup / restore via Betaflight CLI ---------- */
+let fcBusy=false, restoreArmed=null;
+async function openTransport(mode){
+  if(mode==='ble'){
+    if(!('bluetooth' in navigator))throw new Error('Bluetooth needs Android or desktop Chrome — not iPhone.');
+    return {transport:await openBLE(),link:'Bluetooth'};
+  }
+  if(capIsNative())return {transport:await openCapSerial(),link:'USB-OTG'};
+  if('serial' in navigator){const port=await navigator.serial.requestPort();await port.open({baudRate:115200});return {transport:serialTransport(port),link:'USB'};}
+  if('usb' in navigator)return {transport:await openUSB(),link:'USB-OTG'};
+  throw new Error('No USB or Bluetooth available in this browser.');
+}
+function buffered(t){
+  if(t.readT)return t;
+  const q=[];let waiter=null,closed=false;
+  (async()=>{try{for(;;){const c=await t.read();if(c===null){closed=true;break;}if(!c||!c.length)continue;
+    if(waiter){const w=waiter;waiter=null;w(c);}else q.push(c);}}catch(e){closed=true;}
+    if(waiter){const w=waiter;waiter=null;w(null);}})();
+  return{
+    write:d=>t.write(d),
+    readT(ms){return new Promise(res=>{if(q.length)return res(q.shift());if(closed)return res(null);
+      const w=v=>{clearTimeout(tm);res(v);};const tm=setTimeout(()=>{if(waiter===w)waiter=null;res('__idle__');},ms);waiter=w;});},
+    close:()=>t.close()
+  };
+}
+async function cliDrain(t,idleMs,maxMs){
+  // read until the FC goes quiet for idleMs (comment lines also start with "# ", so never stop on the prompt alone)
+  const dec=new TextDecoder();let out='';const end=Date.now()+(maxMs||15000);
+  while(Date.now()<end){
+    const c=await t.readT(idleMs);
+    if(c==='__idle__'||c===null)break;
+    out+=dec.decode(c,{stream:true});
+  }
+  return out;
+}
+async function cliSend(t,cmd,idleMs,maxMs){
+  await t.write(new TextEncoder().encode(cmd+'\r\n'));
+  return cliDrain(t,idleMs||700,maxMs||15000);
+}
+function cliClean(txt,cmd){
+  let s=txt.replace(/\r/g,'');
+  s=s.replace(new RegExp('^\\s*'+cmd.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*\\n'),'');
+  s=s.replace(/\n?#\s*$/,'');
+  return s.trim();
+}
+async function backupFullTune(id,mode){
+  if(fcBusy)return; fcBusy=true;
+  const st=document.getElementById('cliStatus');
+  const set=(m,c)=>{if(st){st.textContent=m;st.style.color=c||'var(--mut)';}};
+  let o;
+  try{
+    set('Connecting…','var(--cyan)');
+    o=await openTransport(mode);
+    set('Entering CLI…','var(--cyan)');
+    const t=buffered(o.transport);
+    await new Promise(r=>setTimeout(r,400));
+    // step 1: confirm the FC answers at all (MSP_API_VERSION)
+    await t.write(new Uint8Array([0x24,0x4D,0x3C,0,1,1]));
+    const mspReply=await cliDrain(t,700,3000);
+    // step 2: enter CLI ('#'), retry once if silent
+    await t.write(new TextEncoder().encode('#'));
+    let banner=await cliDrain(t,1200,5000);
+    if(!banner.length){await t.write(new TextEncoder().encode('\r\n#\r\n'));banner=await cliDrain(t,1500,5000);}
+    const diag='link '+mspReply.length+'B · CLI '+banner.length+'B';
+    set('Reading full config (diff all)…','var(--cyan)');
+    const raw=await cliSend(t,'diff all',2500,60000);
+    const diff=cliClean(raw,'diff all');
+    try{await t.write(new TextEncoder().encode('exit\r\n'));}catch(e){}
+    if(!diff||diff.length<40||!/(^|\n)(set |feature |profile |rateprofile )/.test(diff)){
+      set('Couldn’t read a valid config ['+diag+' · diff '+raw.length+'B] '+JSON.stringify((banner+raw).slice(0,80))+' — send this line to Claude.','var(--red)');return;
+    }
+    const q=S.quads.find(x=>x.id===id);
+    if(q){q.tune=q.tune||{};q.tune.cliDiff=diff;q.tune.cliDiffDate=today();q.tune.cliLink=o.link;q.tune.cliStamp=nowStamp();q.tune.cliKind='diff all';save();}
+    set('✓ Drone CLI Backup saved ('+diff.split('\n').length+' lines). Stored on this quad and included in exports.','var(--grn)');
+    setTimeout(()=>openQuad(id),1000);
+  }catch(e){
+    const m=String((e&&e.message)||e);
+    set(m.indexOf('cancel')>=0||m.indexOf('selected')>=0||m.indexOf('No device')>=0?'Nothing selected.':'Backup failed: '+m,'var(--red)');
+  }finally{try{if(o&&o.transport)await o.transport.close();}catch(e){}fcBusy=false;}
+}
+function doRestore(id){
+  const q=S.quads.find(x=>x.id===id);if(!q||!q.tune||!q.tune.cliDiff)return;
+  const st=document.getElementById('cliStatus');
+  if(restoreArmed!==id){
+    restoreArmed=id;
+    if(st){const bd=cliBoard(q.tune.cliDiff);st.textContent='⚠ This OVERWRITES the flight controller and reboots it.'+(bd?' Backup is for board '+bd+' — only restore onto that same board.':'')+' Tap Restore again within 8s to confirm.';st.style.color='var(--yel)';}
+    setTimeout(()=>{if(restoreArmed===id){restoreArmed=null;}},8000);
+    return;
+  }
+  restoreArmed=null;
+  restoreFullTune(id, q.tune.cliLink==='Bluetooth'?'ble':'usb');
+}
+async function restoreFullTune(id,mode){
+  const q=S.quads.find(x=>x.id===id);if(!q||!q.tune||!q.tune.cliDiff)return;
+  if(fcBusy)return; fcBusy=true;
+  const st=document.getElementById('cliStatus');
+  const set=(m,c)=>{if(st){st.textContent=m;st.style.color=c||'var(--mut)';}};
+  let o;
+  try{
+    set('Connecting…','var(--cyan)');
+    o=await openTransport(mode);
+    const t=buffered(o.transport);
+    await new Promise(r=>setTimeout(r,400));
+    await t.write(new TextEncoder().encode('#\r\n'));
+    await cliDrain(t,900,5000);
+    const lines=q.tune.cliDiff.split('\n').map(l=>l.trim()).filter(l=>l&&l[0]!=='#'&&l!=='save'&&l!=='batch end');
+    set('Writing '+lines.length+' settings…','var(--cyan)');
+    for(const ln of lines){ await t.write(new TextEncoder().encode(ln+'\r\n')); await new Promise(r=>setTimeout(r,/^defaults/.test(ln)?1500:30)); }
+    if(lines.includes('batch start')){await t.write(new TextEncoder().encode('batch end\r\n'));await new Promise(r=>setTimeout(r,400));}
+    set('Saving (FC will reboot)…','var(--cyan)');
+    await t.write(new TextEncoder().encode('save\r\n'));
+    set('✓ Restored. The flight controller is rebooting — reconnect in Betaflight and check it before flying.','var(--grn)');
+  }catch(e){
+    set('Restore failed: '+String((e&&e.message)||e)+'. Reconnect in Betaflight to check the FC state.','var(--red)');
+  }finally{try{if(o&&o.transport)await o.transport.close();}catch(e){}fcBusy=false;}
+}
+
+/* ---------- tuning helper ---------- */
+const TUNE_GUIDE=[
+  {icon:"🌀",title:"Propwash in dives & throttle chops",when:"Shaky/jello video when you chop throttle or descend through your own turbulence.",
+   fixes:[
+     {t:"Raise D on roll & pitch",d:"Step up ~3 at a time. D-term damps propwash more than anything else."},
+     {t:"Nudge Feedforward up",d:"Sharper correction as it hits the wash. Small steps."},
+     {t:"Don't over-filter",d:"If motors run cool, move the filter slider toward less filtering — heavy filters add delay that worsens propwash."}],
+   note:"Propwash is partly a build/airflow issue — props, motor mounting and frame matter. You can cut it down, rarely kill it completely."},
+  {icon:"🐝",title:"Buzzing or hot motors on fast moves",when:"Audible buzz, shaky footage on fast flips, motors warm-to-hot after a pack.",
+   fixes:[
+     {t:"Lower D-term first",d:"Steps of 3–5. High D feeds noise straight into the motors as heat."},
+     {t:"Add filtering",d:"Move the gyro/D-term filter slider toward more filtering."},
+     {t:"Check for mechanical noise",d:"Loose or chipped props, bent shafts, cracked frame, FC not soft-mounted."},
+     {t:"Turn on RPM filtering",d:"Needs bidirectional DShot. It's the single biggest noise win on most builds."}],
+   note:"Hot motors waste power and risk damage — fix this before chasing feel."},
+  {icon:"〰️",title:"Slow wobble after maneuvers",when:"A slow, large oscillation (not a fast buzz) following flips or hard stops.",
+   fixes:[
+     {t:"Lower P on the affected axis",d:"Steps of 3–5."},
+     {t:"Balance P before D",d:"If it only shows under load, drop P first rather than touching D."}],
+   note:"Slow oscillation = too much P. Fast buzz = too much D. The speed of the wobble tells you which."},
+  {icon:"↩️",title:"Bounce-back after flips & rolls",when:"Quad springs past the stop and bounces, or overshoots on quick direction changes.",
+   fixes:[
+     {t:"Raise D slightly",d:"D damps the overshoot at the end of a move."},
+     {t:"Trim Feedforward",d:"If it only happens on fast stick moves, lower FF a touch."},
+     {t:"Check I-term",d:"Too little I washes out; too much I bounces. Adjust in small steps."}],
+   note:"Change only one of D / FF / I at a time or you won't know which fixed it."},
+  {icon:"🔥",title:"Motors too hot to touch",when:"Motors very hot after a normal pack, maybe a faint hot smell.",
+   fixes:[
+     {t:"Add filtering",d:"Slider toward more filtering, then re-test motor temps."},
+     {t:"Lower D, then P",d:"In that order."},
+     {t:"Confirm RPM filter is working",d:"And check your props aren't too big for the motors — over-propping cooks them."}],
+   note:"Warm is fine; too-hot-to-hold is not. Noise and over-propping are the usual culprits."},
+  {icon:"🧭",title:"Drifts or won't hold attitude",when:"Slowly drifts off, or won't return cleanly to level / holds poorly in acro.",
+   fixes:[
+     {t:"Raise I-term on the drifting axis",d:"Gradually — too much I feels locked but can bounce."},
+     {t:"Re-check calibration",d:"Gyro cal on a level surface; accelerometer cal too if you use self-level modes."}],
+   note:"Wind and a tail-heavy build can mimic this — rule those out first."},
+  {icon:"🐢",title:"Feels sluggish or unresponsive",when:"Inputs feel delayed or soft; the quad won't react sharply.",
+   fixes:[
+     {t:"Raise Feedforward",d:"FF reacts to how fast you move the sticks — this is what adds snap."},
+     {t:"Lift the master multiplier",d:"A touch more overall P & D if the whole tune feels soft."},
+     {t:"Or raise your rates",d:"If you actually want faster rotation, that's RC/super rate — not the tune."}],
+   note:"Decide what you want: faster rotation (rates) or snappier reaction (feedforward). Different knobs."},
+  {icon:"🫧",title:"Mushy, disconnected stick feel",when:"Floaty, like there's lag between your sticks and the quad.",
+   fixes:[
+     {t:"Raise Feedforward",d:"FF is what makes a quad feel connected to your fingers."},
+     {t:"Lower heavy RC smoothing",d:"If you've set RC smoothing very high, back it off."}],
+   note:"If motors are cool, trimming filter delay helps the connected feel too."},
+  {icon:"⚡",title:"Twitchy or nervous",when:"Over-reacts to tiny inputs; hard to fly smooth, jittery footage.",
+   fixes:[
+     {t:"Add centre expo",d:"Softens stick movement around centre without losing top-end rotation."},
+     {t:"Reduce Feedforward",d:"If it spikes on small quick inputs."}],
+   note:"Twitch around centre is almost always rates/expo, not PID."},
+  {icon:"🧹",title:"Noisy build — start here",when:"New build, or you suspect noise is behind several of the problems above.",
+   fixes:[
+     {t:"Enable bidirectional DShot + RPM filtering",d:"The biggest single improvement on most quads."},
+     {t:"Soft-mount & balance",d:"Soft-mount the FC and camera; balance or bin rough props."},
+     {t:"Keep 4.x default filters",d:"Unless motors run genuinely cool, start from stock filtering."}],
+   note:"Clean up noise before tuning feel — a noisy quad can't be tuned well."}
+];
+const TUNE_GLOSSARY=[
+  ["P","How hard it corrects toward your command. Too much → fast oscillation and hot motors."],
+  ["I","How stubbornly it holds attitude against wind and drift. Too little → washout/drift; too much → slow bounce."],
+  ["D","Damping — resists sudden change, kills overshoot and propwash. Too much → noise and heat."],
+  ["FF","Feedforward reacts to how fast you move the sticks. Adds sharpness and a connected feel without causing oscillation."],
+  ["Rates","How far and fast the quad rotates at full stick — RC rate, super rate and expo. This is feel/rotation, not stability."]
+];
+function renderTune(){
+  let h=`<div class="tabhead"><div><h2>Tuning helper</h2></div><div class="sub">symptom → fix</div></div>`;
+  h+=`<div class="card" style="background:var(--card2)">
+    <div class="ctitle" style="font-size:14px">⚑ Before you touch anything</div>
+    <ul class="rules">
+      <li>Change <b>one thing at a time</b>, and <b>one axis at a time</b>.</li>
+      <li>Small steps — <b>P/D in 3–5</b>, then fly a pack and feel the difference.</li>
+      <li>Fix <b>noise and hot motors</b> before chasing feel.</li>
+      <li>The <b>Betaflight 4.x sliders and defaults</b> are a strong base — start there before typing manual numbers.</li>
+      <li>Log every change in the <b>Quads</b> tab so you can roll back.</li>
+    </ul></div>`;
+  h+=`<div class="sectlabel">What's it doing?</div>`;
+  h+=TUNE_GUIDE.map(g=>`<details class="tcard">
+    <summary><span class="ti">${g.icon}</span><span class="tt"><b>${esc(g.title)}</b><span class="tw">${esc(g.when)}</span></span><span class="chev">›</span></summary>
+    <div class="tbody">
+      <div class="fixlist">${g.fixes.map((f,i)=>`<div class="fix"><span class="fn">${i+1}</span><div><b>${esc(f.t)}</b><div class="fd">${esc(f.d)}</div></div></div>`).join("")}</div>
+      ${g.note?`<div class="tnote">⚠ ${esc(g.note)}</div>`:""}
+    </div></details>`).join("");
+  h+=`<div class="sectlabel">What each knob does</div><div class="card"><div class="gloss">
+    ${TUNE_GLOSSARY.map(g=>`<div class="g"><div class="gk">${g[0]}</div><div class="gv">${esc(g[1])}</div></div>`).join("")}
+  </div></div>`;
+  h+=`<div class="hint" style="text-align:center;margin-top:16px;line-height:1.6">Starting points, not gospel — every quad is different.<br>When in doubt, Betaflight defaults + the sliders beat guessed numbers.</div>`;
+  $("#view").innerHTML=h;
+}
+
+/* ---------- overview ---------- */
+function renderOverview(){
+  const B=S.batteries,Q=S.quads;
+  const active=B.filter(b=>b.status!=="retired");
+  const totalCycles=B.reduce((n,b)=>n+(b.cycles||0),0);
+  const flags=B.filter(needsStorage);
+  const puffed=B.filter(b=>b.status==="puffed").length;
+  const weekFlights=B.filter(b=>days(b.lastUsed)!=null&&days(b.lastUsed)<7).length;
+  // cycles by cell count
+  const byCell={};active.forEach(b=>{byCell[b.cells]=(byCell[b.cells]||0)+(b.cycles||0);});
+  const maxCell=Math.max(1,...Object.values(byCell));
+  // most-used packs
+  const top=active.slice().sort((a,b)=>(b.cycles||0)-(a.cycles||0)).slice(0,5);
+
+  let h=`<div class="tabhead"><div><h2>Overview</h2></div><div class="sub">your hangar at a glance</div></div>`;
+  h+=`<div class="kpis">
+    <div class="kpi"><div class="n">${active.length}</div><div class="l">Active packs</div></div>
+    <div class="kpi"><div class="n">${Q.length}</div><div class="l">Quads</div></div>
+    <div class="kpi"><div class="n">${totalCycles}</div><div class="l">Total cycles</div></div>
+    <div class="kpi"><div class="n">${weekFlights}</div><div class="l">Flown this week</div></div>
+  </div>`;
+
+  if(flags.length){
+    h+=`<div class="card" style="border-color:rgba(234,255,100,.45)">
+      <div class="ctitle" style="color:var(--yel)">⚠ ${flags.length} pack${flags.length>1?"s":""} sitting charged</div>
+      <div class="hint">Left at full charge ≥ ${S.settings.storageDays} days — discharge to storage to protect them:</div>
+      <div class="taglist">${flags.map(b=>`<span class="tag" onclick="go('batteries')"><b>${esc(b.label)}</b> ${days(b.lastCharged)}d</span>`).join("")}</div>
+    </div>`;
+  }
+  if(puffed){h+=`<div class="card"><div class="ctitle" style="color:var(--red)">🔴 ${puffed} puffed pack${puffed>1?"s":""}</div><div class="hint">Dispose of puffed LiPos safely — discharge fully in salt water, then take to battery recycling.</div></div>`;}
+
+  if(Object.keys(byCell).length){
+    h+=`<div class="sectlabel">Cycles by pack size</div><div class="card">`;
+    h+=Object.keys(byCell).sort((a,b)=>a-b).map(c=>`
+      <div style="margin:9px 0">
+        <div class="wearlbl" style="margin-bottom:4px"><span>${c}S</span><span>${byCell[c]} cycles</span></div>
+        <div class="wear"><i style="width:${Math.round(byCell[c]/maxCell*100)}%;background:var(--amber)"></i></div>
+      </div>`).join("");
+    h+=`</div>`;
+  }
+  if(top.length){
+    h+=`<div class="sectlabel">Most-used packs</div><div class="card">`;
+    const mx=Math.max(1,...top.map(b=>b.cycles||0));
+    h+=top.map(b=>`<div style="margin:9px 0">
+        <div class="wearlbl" style="margin-bottom:4px"><span>${esc(b.label)}</span><span>${b.cycles||0}</span></div>
+        <div class="wear"><i style="width:${Math.round((b.cycles||0)/mx*100)}%;background:${battHealth(b).color}"></i></div>
+      </div>`).join("");
+    h+=`</div>`;
+  }
+  if(!B.length&&!Q.length){
+    h=`<div class="tabhead"><h2>Overview</h2></div><div class="empty"><div class="big">📊</div>
+      <p>Add packs and quads and your stats will build up here.</p></div>`;
+  }
+  $("#view").innerHTML=h;
+}
+
+/* ---------- segmented picker state ---------- */
+const segState={};
+function segPick(group,val){segState[group]=val;
+  document.querySelectorAll("#"+group+" button").forEach(b=>b.classList.toggle("on",b.dataset.v==String(val)));}
+
+/* ---------- sheet / menu ---------- */
+function openSheet(html){$("#sheet").innerHTML='<div class="grab"></div>'+html;$("#scrim").classList.add("show");
+  document.body.style.overflow="hidden";}
+function closeSheet(){stopScan();$("#scrim").classList.remove("show");document.body.style.overflow="";}
+function openMenu(){
+  const fcPanel=fcInfo
+    ? `<div class="card" style="background:var(--card2);margin-bottom:14px">
+        <div class="crow"><div class="ctitle" style="font-size:14px;color:var(--grn)">● ${esc(fcInfo.name)}</div>
+          <span class="badge b-active">${esc(fcInfo.link)}</span></div>
+        <div class="cspec">${esc(fcInfo.fw||'firmware n/a')} · linked ${ago(fcInfo.at)}</div>
+        <button class="btn ghost" style="width:100%;margin-top:11px" onclick="disconnectFC()">Disconnect</button></div>`
+    : `<div class="card" style="background:var(--card2);margin-bottom:14px">
+        <div class="ctitle" style="font-size:14px;color:var(--red)">● No flight controller linked</div>
+        <div class="hint">In Add Quad, tap USB or Bluetooth to pull a tune off the FC.</div></div>`;
+  openSheet(`<h3>PitBox</h3><div class="sh-sub">Data lives on this device only. Back it up with export.</div>
+    ${fcPanel}
+    <div class="menu-item" onclick="exportData()"><span class="ic">⬇</span><div>Export backup<div class="hint">Download all packs & quads as a file</div></div></div>
+    <label class="menu-item" style="cursor:pointer"><span class="ic">⬆</span><div>Import backup<div class="hint">Restore from a backup file</div></div>
+      <input type="file" accept="application/json" style="display:none" onchange="importData(event)"></label>
+    <label class="menu-item" style="cursor:pointer"><span class="ic">◇</span><div>Import a quad<div class="hint">Load a PitBox quad file (with its CLI backup)</div></div>
+      <input type="file" accept="application/json" style="display:none" onchange="importQuadTune(event)"></label>
+    <div class="menu-item" onclick="openScanner()"><span class="ic">◎</span><div>Scan a tag<div class="hint">Jump to a pack or quad from its QR label or NFC sticker</div></div></div>
+    <div class="menu-item" onclick="openLabels()"><span class="ic">▦</span><div>QR labels<div class="hint">Print or save stickers for your packs & quads</div></div></div>
+    <div class="menu-item" id="installItem" onclick="installApp()" style="${installEvt?"":"display:none"}"><span class="ic">⤓</span><div>Install app<div class="hint">Put PitBox on your home screen, works offline</div></div></div>
+    <div class="menu-item" onclick="openSettings()"><span class="ic">⚙</span><div>Settings<div class="hint">Storage reminder, cycle life</div></div></div>
+    <div class="divider"></div>
+    <div class="hint" style="text-align:center">PitBox · local prototype · v1</div>`);
+}
+function openSettings(){
+  openSheet(`<h3>Settings</h3><div class="sh-sub">Tune the warnings to how you store and fly.</div>
+    <div class="fld"><label>Storage-charge reminder after (days)</label>
+      <input id="set_days" type="number" inputmode="numeric" value="${S.settings.storageDays}">
+      <div class="hint">Flag packs left at full charge this many days.</div></div>
+    <div class="fld"><label>Estimated usable cycle life</label>
+      <input id="set_life" type="number" inputmode="numeric" value="${S.settings.cycleLife}">
+      <div class="hint">Used only for the rough health bar. LiPos vary a lot — 150–300 is typical.</div></div>
+    <div class="btnrow"><button class="btn primary" onclick="saveSettings()">Save</button>
+    <button class="btn ghost" onclick="openMenu()">Back</button></div>`);
+}
+function saveSettings(){S.settings.storageDays=parseInt($("#set_days").value)||4;
+  S.settings.cycleLife=parseInt($("#set_life").value)||220;save();closeSheet();render();toast("Settings saved");}
+function howInstall(){
+  openSheet(`<h3>Add to home screen</h3><div class="sh-sub">Runs full-screen like a native app, works offline.</div>
+    <div class="card" style="background:var(--card2)"><b>iPhone (Safari)</b><div class="hint">Tap the Share button → <b>Add to Home Screen</b> → Add.</div></div>
+    <div class="card" style="background:var(--card2)"><b>Android (Chrome)</b><div class="hint">Tap the ⋮ menu → <b>Add to Home screen</b> → Install.</div></div>
+    <div class="btnrow"><button class="btn ghost" style="flex:1" onclick="openMenu()">Back</button></div>`);
+}
+async function exportData(){
+  await saveFile("pitbox-backup-"+today()+".json",JSON.stringify(S,null,2),"Backup");
+}
+function importData(e){
+  const f=e.target.files[0];if(!f)return;const r=new FileReader();
+  r.onload=()=>{try{const p=JSON.parse(r.result);
+    if(!p.batteries&&!p.quads)throw 0;
+    S.batteries=p.batteries||[];S.quads=p.quads||[];
+    S.settings=Object.assign({storageDays:4,cycleLife:220},p.settings||{});
+    save();closeSheet();render();toast("Backup restored");}catch(_){toast("⚠ Not a valid backup");}};
+  r.readAsText(f);
+}
+
+/* ---------- QR + NFC tags ----------
+   Every pack and quad gets a tag link:  <PitBox web app>#p=<pack id>  /  #q=<quad id>
+   - Print it as a QR label, or write it to an NFC sticker (Web NFC, Chrome on Android).
+   - Scan it in PitBox (camera or NFC) to jump straight to that pack/quad.
+   - Scan it with any phone camera / tap the NFC tag and it opens the web app on that pack.
+*/
+const TAG_HOME="https://sonnysrage.github.io/pitbox/";
+function tagBase(){
+  const l=location;
+  if(/^https?:$/.test(l.protocol)&&!/^(localhost|127\.)/.test(l.hostname)&&!capIsNative())return l.origin+l.pathname;
+  return TAG_HOME;
+}
+function tagUrl(kind,id){return tagBase()+"#"+kind+"="+encodeURIComponent(id);}
+function parseTag(txt){
+  if(!txt)return null;
+  const m=String(txt).match(/[#?&]([pq])=([\w.-]+)/)||String(txt).match(/^pitbox:([pq]):([\w.-]+)$/i);
+  return m?{kind:m[1].toLowerCase(),id:decodeURIComponent(m[2])}:null;
+}
+function tagItem(kind,id){return kind==="p"?S.batteries.find(x=>x.id===id):S.quads.find(x=>x.id===id);}
+function tagName(kind,o){return kind==="p"?(o.label||"Pack"):(o.name||"Quad");}
+function tagSpec(kind,o){
+  if(kind==="p")return `${o.cells}S · ${o.capacity}mAh${o.cRating?" · "+o.cRating+"C":""}`;
+  return [o.frameSize,o.firmware].filter(Boolean).join(" · ")||"Quad";
+}
+function hasNFC(){return "NDEFReader" in window;}
+
+/* QR as SVG path (dark modules), with a quiet zone */
+function qrPath(text){
+  const qr=qrcodegen.QrCode.encodeText(text,qrcodegen.QrCode.Ecc.MEDIUM);
+  const n=qr.size;let d="";
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(qr.getModule(x,y))d+=`M${x},${y}h1v1h-1z`;
+  return{n,d};
+}
+function qrSvg(text,px){
+  const{n,d}=qrPath(text),q=4,t=n+q*2;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-q} ${-q} ${t} ${t}" width="${px}" height="${px}" shape-rendering="crispEdges"><rect x="${-q}" y="${-q}" width="${t}" height="${t}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+}
+
+/* ---------- tag sheet for one pack / quad ---------- */
+function openTag(kind,id){
+  const o=tagItem(kind,id);if(!o)return;
+  const url=tagUrl(kind,id),back=kind==="p"?`openBattery('${id}')`:`openQuad('${id}')`;
+  openSheet(`<h3>${kind==="p"?"Pack":"Quad"} tag</h3>
+    <div class="sh-sub">Stick this on <b style="color:var(--pink)">${esc(tagName(kind,o))}</b>. Scan it with PitBox (or any phone camera) to jump straight to it.</div>
+    <div class="tagqr"><i class="brk tl"></i><i class="brk tr"></i><i class="brk bl"></i><i class="brk br"></i>
+      ${qrSvg(url,220)}
+      <div class="tagname">${esc(tagName(kind,o))}</div><div class="tagspec">${esc(tagSpec(kind,o))}</div></div>
+    <div class="btnrow">
+      ${capIsNative()?"":`<button class="btn primary" onclick="printLabels('${kind}',['${id}'])">🖨 Print label</button>`}
+      <button class="btn ${capIsNative()?"primary":"ghost"}" onclick="saveLabels('${kind}',['${id}'])">⬇ Save label</button>
+    </div>
+    <div class="sectlabel">NFC sticker</div>
+    ${hasNFC()
+      ?`<button class="btn ghost" style="width:100%" onclick="writeNfc('${kind}','${id}')">◎ Write to NFC tag</button>
+        <div class="hint" id="nfcStatus" style="margin-top:8px">Use a blank NTAG213/215 sticker. Tap the button, then hold the sticker to the back of the phone.</div>`
+      :`<div class="hint">${capIsNative()
+          ?"Writing NFC stickers works in the PitBox web app in Chrome on Android. Write the tag there once and it works everywhere: tapping it opens this pack."
+          :"Writing NFC stickers needs Chrome on an Android phone. Open PitBox there to write tags. The QR label works on any device."}</div>`}
+    <div class="hint mono" style="margin-top:12px;word-break:break-all;opacity:.7">${esc(url)}</div>
+    <div class="btnrow" style="margin-top:14px"><button class="btn ghost" style="flex:1" onclick="${back}">Back</button></div>`);
+}
+
+/* ---------- label sheets (A4, 3 × 8 labels 64 × 33.9 mm) ---------- */
+function labelSheets(kind,ids){
+  const items=ids.map(id=>({id,o:tagItem(kind,id)})).filter(x=>x.o);
+  const pages=[],per=24,W=210,H=297,cw=64,ch=33.9,mx=(W-cw*3)/2,my=(H-ch*8)/2;
+  const tx=s=>esc(s).slice(0,40);
+  for(let p=0;p<items.length;p+=per){
+    let g="";
+    items.slice(p,p+per).forEach((it,i)=>{
+      const c=i%3,r=Math.floor(i/3),x=mx+c*cw,y=my+r*ch;
+      const{n,d}=qrPath(tagUrl(kind,it.id)),s=26/(n+2);
+      g+=`<g transform="translate(${x.toFixed(2)},${y.toFixed(2)})">
+        <rect x="1" y="1" width="${cw-2}" height="${ch-2}" rx="2" fill="#fff" stroke="#bbb" stroke-width=".2" stroke-dasharray="1 1"/>
+        <g transform="translate(${3.5+s},${(ch-26)/2+s}) scale(${s.toFixed(4)})"><path d="${d}" fill="#000"/></g>
+        <text x="31" y="11" font-family="Arial,Helvetica,sans-serif" font-size="4.6" font-weight="700" fill="#000">${tx(tagName(kind,it.o))}</text>
+        <text x="31" y="16.5" font-family="Arial,Helvetica,sans-serif" font-size="2.6" fill="#333">${tx(tagSpec(kind,it.o))}</text>
+        <text x="31" y="${ch-5}" font-family="Arial,Helvetica,sans-serif" font-size="2.6" font-weight="700" fill="#0a8a45">PITBOX · scan me</text>
+      </g>`;
+    });
+    pages.push(`<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#fff"/>${g}</svg>`);
+  }
+  return pages;
+}
+function printLabels(kind,ids){
+  const pages=labelSheets(kind,ids);if(!pages.length){toast("Nothing to print");return;}
+  let pa=$("#printArea");if(!pa){pa=document.createElement("div");pa.id="printArea";document.body.appendChild(pa);}
+  pa.innerHTML=pages.map(p=>`<div class="ppage">${p}</div>`).join("");
+  setTimeout(()=>window.print(),60);
+}
+async function saveLabels(kind,ids){
+  const pages=labelSheets(kind,ids);if(!pages.length){toast("Nothing to save");return;}
+  const name=ids.length===1?("pitbox-tag-"+tagName(kind,tagItem(kind,ids[0])).replace(/[^\w-]+/g,"-").toLowerCase()):("pitbox-"+(kind==="p"?"pack":"quad")+"-labels");
+  if(pages.length===1)return saveFile(name+".svg",pages[0],"Label","image/svg+xml");
+  for(let i=0;i<pages.length;i++)await saveFile(name+"-p"+(i+1)+".svg",pages[i],"Labels page "+(i+1),"image/svg+xml");
+}
+function openLabels(){
+  const P=S.batteries.filter(b=>b.status!=="retired"),Q=S.quads;
+  const row=(kind,list,what)=>list.length
+    ?`<div class="btnrow">${capIsNative()?"":`<button class="btn primary" onclick="printLabels('${kind}',${esc(JSON.stringify(list.map(x=>x.id)))})">🖨 Print ${list.length} ${what}</button>`}
+       <button class="btn ${capIsNative()?"primary":"ghost"}" onclick="saveLabels('${kind}',${esc(JSON.stringify(list.map(x=>x.id)))})">⬇ Save</button></div>`
+    :`<div class="hint">No ${what} yet.</div>`;
+  openSheet(`<h3>QR labels</h3><div class="sh-sub">A4 sheet, 24 labels (64 × 34 mm). Print on sticker paper, or plain paper and clear tape.</div>
+    <div class="sectlabel">Packs</div>${row("p",P,"pack labels")}
+    <div class="sectlabel">Quads</div>${row("q",Q,"quad labels")}
+    <div class="hint" style="margin-top:14px">Tip: label packs on the side, away from the strap. On a quad, stick it under the battery pad or inside the frame.</div>
+    <div class="btnrow" style="margin-top:14px"><button class="btn ghost" style="flex:1" onclick="openMenu()">Back</button></div>`);
+}
+
+/* ---------- NFC ---------- */
+let nfcAbort=null;
+async function writeNfc(kind,id){
+  const st=$("#nfcStatus"),say=(m,c)=>{if(st){st.textContent=m;st.style.color=c||"";}};
+  try{
+    const r=new NDEFReader();say("Hold the NFC sticker to the back of the phone…","var(--cyan)");
+    await r.write({records:[{recordType:"url",data:tagUrl(kind,id)}]},{overwrite:true});
+    say("✓ Tag written. Tap it with any Android phone to open this "+(kind==="p"?"pack":"quad")+".","var(--neo)");toast("◎ NFC tag written");
+  }catch(e){say("Couldn't write: "+((e&&e.message)||e)+". Make sure NFC is on, then try again.","var(--red)");}
+}
+
+/* ---------- scanner (camera QR + NFC read) ---------- */
+let scanStream=null,scanTimer=0,scanDet=null,scanBusy=false;
+function loadJsQR(){
+  if(window.jsQR)return Promise.resolve();
+  return new Promise((res,rej)=>{const s=document.createElement("script");s.src="vendor/jsQR.js";s.onload=res;s.onerror=()=>rej(new Error("QR reader failed to load"));document.head.appendChild(s);});
+}
+function stopScan(){
+  clearInterval(scanTimer);scanTimer=0;
+  if(scanStream){scanStream.getTracks().forEach(t=>t.stop());scanStream=null;}
+  if(nfcAbort){try{nfcAbort.abort();}catch(e){}nfcAbort=null;}
+}
+async function openScanner(){
+  openSheet(`<h3>Scan a tag</h3><div class="sh-sub">Point the camera at a PitBox QR label${hasNFC()?", or hold an NFC tag to the phone":""}.</div>
+    <div class="scanbox"><video id="scanVid" playsinline muted></video><div class="scanline"></div>
+      <i class="brk tl"></i><i class="brk tr"></i><i class="brk bl"></i><i class="brk br"></i></div>
+    <div class="hint" id="scanStatus" style="margin-top:10px">Starting camera…</div>
+    <div class="btnrow" style="margin-top:12px"><button class="btn ghost" style="flex:1" onclick="closeSheet()">Cancel</button></div>`);
+  const say=(m,c)=>{const e=$("#scanStatus");if(e){e.textContent=m;e.style.color=c||"";}};
+  if(hasNFC()){
+    try{const r=new NDEFReader();nfcAbort=new AbortController();
+      await r.scan({signal:nfcAbort.signal});
+      r.onreading=ev=>{for(const rec of ev.message.records){
+        let t="";try{t=new TextDecoder(rec.encoding||"utf-8").decode(rec.data);}catch(e){}
+        const tg=parseTag(t);if(tg){onTagScanned(tg);return;}}
+        say("That NFC tag isn't a PitBox tag.","var(--yel)");};
+    }catch(e){/* NFC off or denied: camera still works */}
+  }
+  try{
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error("no camera API");
+    scanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1280}},audio:false});
+    const v=$("#scanVid");if(!v){stopScan();return;}
+    v.srcObject=scanStream;await v.play();
+    if("BarcodeDetector" in window){try{scanDet=new BarcodeDetector({formats:["qr_code"]});}catch(e){scanDet=null;}}
+    if(!scanDet)await loadJsQR();
+    say(hasNFC()?"Looking for a QR code or NFC tag…":"Looking for a QR code…","var(--cyan)");
+    const cv=document.createElement("canvas"),cx=cv.getContext("2d",{willReadFrequently:true});
+    scanTimer=setInterval(async()=>{
+      if(scanBusy||!v.videoWidth)return;scanBusy=true;
+      try{
+        let txt=null;
+        if(scanDet){const r=await scanDet.detect(v);if(r&&r.length)txt=r[0].rawValue;}
+        else{const w=Math.min(800,v.videoWidth),h=Math.round(w*v.videoHeight/v.videoWidth);cv.width=w;cv.height=h;cx.drawImage(v,0,0,w,h);
+          const img=cx.getImageData(0,0,w,h),r=jsQR(img.data,w,h,{inversionAttempts:"dontInvert"});if(r)txt=r.data;}
+        if(txt){const tg=parseTag(txt);if(tg)onTagScanned(tg);else say("That QR code isn't a PitBox tag.","var(--yel)");}
+      }catch(e){}finally{scanBusy=false;}
+    },220);
+  }catch(e){
+    say(hasNFC()?"Camera unavailable ("+((e&&e.message)||e)+"). You can still hold an NFC tag to the phone.":"Camera unavailable: "+((e&&e.message)||e)+". Allow camera access and try again.","var(--red)");
+  }
+}
+function onTagScanned(tg){
+  stopScan();
+  if(navigator.vibrate)try{navigator.vibrate(40);}catch(e){}
+  if(!tagItem(tg.kind,tg.id)){closeSheet();toast("⚠ That "+(tg.kind==="p"?"pack":"quad")+" isn't in this hangar");return;}
+  handleTag(tg);
+}
+function handleTag(tg){
+  if(!tg||!tagItem(tg.kind,tg.id))return false;
+  if(tg.kind==="p"){if(tab!=="batteries")go("batteries");openBattery(tg.id);}
+  else{if(tab!=="quads")go("quads");openQuad(tg.id);}
+  toast("◎ "+tagName(tg.kind,tagItem(tg.kind,tg.id)));
+  return true;
+}
+function tagFromLocation(){
+  const tg=parseTag(location.hash);if(!tg)return;
+  try{history.replaceState(null,"",location.pathname+location.search);}catch(e){}
+  if(!handleTag(tg))toast("⚠ That "+(tg.kind==="p"?"pack":"quad")+" isn't in this hangar");
+}
+window.addEventListener("hashchange",tagFromLocation);
+
+/* ---------- installable web app ---------- */
+let installEvt=null;
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvt=e;const it=$("#installItem");if(it)it.style.display="";});
+async function installApp(){if(!installEvt)return;installEvt.prompt();try{await installEvt.userChoice;}catch(e){}installEvt=null;closeSheet();}
+if("serviceWorker" in navigator&&location.protocol==="https:"&&!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()))
+  window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+
+/* ---------- boot ---------- */
+load();
+if(!S.batteries.length&&!S.quads.length&&!localStorage.getItem(KEY+".seen")){
+  // light demo so the first screen isn't empty; cleared on first real add is not needed — user can delete
+  localStorage.setItem(KEY+".seen","1");
+}
+if(!("bluetooth" in navigator))document.body.classList.add("no-ble");   // e.g. Android app WebView, iPhone
+go("batteries");
+tagFromLocation();
+</script>
+</body>
+</html>
+
