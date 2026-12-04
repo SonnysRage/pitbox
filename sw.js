@@ -1,5 +1,5 @@
 /* PitBox offline cache: app shell cache-first, refreshed in the background */
-const V = "pitbox-v2.0.1";
+const V = "pitbox-v2.1.0";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "fonts/fonts.css",
   "fonts/chakra-petch-latin-400-normal.woff2", "fonts/chakra-petch-latin-500-normal.woff2",
   "fonts/chakra-petch-latin-600-normal.woff2", "fonts/chakra-petch-latin-700-normal.woff2",

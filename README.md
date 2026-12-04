@@ -54,9 +54,9 @@ Pick a symptom (propwash, bounce-back, hot motors, wobble, drift…) and get the
 ---
 
 ## Android app (APK)
-**[Download PitBox 2.0 for Android](https://sonnysrage.github.io/pitbox/downloads/PitBox.apk)** (3.9 MB)
+**[Download PitBox 2.1 for Android](https://sonnysrage.github.io/pitbox/downloads/PitBox.apk)** (3.9 MB)
 
-Open it on your phone and tap **Install**. The first time, Android asks you to allow installs from your browser or Files app. It installs as an update over older PitBox versions and keeps your packs and quads. The APK talks to the flight controller over USB through its own native driver, and scans QR labels with the camera. Writing NFC stickers works in the web app in Chrome.
+Open it on your phone and tap **Install**. The first time, Android asks you to allow installs from your browser or Files app. It installs as an update over older PitBox versions and keeps your packs and quads. The APK talks to the flight controller over USB through its own native driver, and scans QR labels with the camera, and reads and writes NFC stickers.
 
 ## Install it as an app
 - **Android (Chrome):** open PitBox, tap **⋯ → Install app** (or Chrome's menu → *Install app*).
