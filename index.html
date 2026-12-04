@@ -1641,7 +1641,16 @@ function tagSpec(kind,o){
   if(kind==="p")return `${o.cells}S · ${o.capacity}mAh${o.cRating?" · "+o.cRating+"C":""}`;
   return [o.frameSize,o.firmware].filter(Boolean).join(" · ")||"Quad";
 }
-function hasNFC(){return "NDEFReader" in window;}
+function nativeNfc(){return capIsNative()&&window.Capacitor.Plugins&&window.Capacitor.Plugins.PitboxNfc||null;}
+// the app's web view exposes Web NFC but always refuses it, so the APK uses its native NFC module instead
+function hasNFC(){return capIsNative()?!!nativeNfc():("NDEFReader" in window);}
+function nfcErr(e){
+  const m=String((e&&e.message)||e||"");
+  if(/permission|NotAllowed/i.test(m))return capIsNative()
+    ?"NFC isn't available to the app. Turn NFC on in Android Settings > Connected devices, then try again."
+    :"Chrome blocked NFC for this site. Tap the ⓘ / lock icon by the address (or Chrome ⋮ > Settings > Site settings > NFC devices), allow NFC for sonnysrage.github.io, then try again.";
+  return m+(/NFC/i.test(m)?"":" Make sure NFC is on, then try again.");
+}
 
 /* QR as SVG path (dark modules), with a quiet zone */
 function qrPath(text){
@@ -1673,7 +1682,7 @@ function openTag(kind,id){
       ?`<button class="btn ghost" style="width:100%" onclick="writeNfc('${kind}','${id}')">◎ Write to NFC tag</button>
         <div class="hint" id="nfcStatus" style="margin-top:8px">Use a blank NTAG213/215 sticker. Tap the button, then hold the sticker to the back of the phone.</div>`
       :`<div class="hint">${capIsNative()
-          ?"Writing NFC stickers works in the PitBox web app in Chrome on Android. Write the tag there once and it works everywhere: tapping it opens this pack."
+          ?"This phone has no NFC. The QR label works on any phone."
           :"Writing NFC stickers needs Chrome on an Android phone. Open PitBox there to write tags. The QR label works on any device."}</div>`}
     <div class="hint mono" style="margin-top:12px;word-break:break-all;opacity:.7">${esc(url)}</div>
     <div class="btnrow" style="margin-top:14px"><button class="btn ghost" style="flex:1" onclick="${back}">Back</button></div>`);
@@ -1727,14 +1736,16 @@ function openLabels(){
 }
 
 /* ---------- NFC ---------- */
-let nfcAbort=null;
+let nfcAbort=null,nfcNativeOn=false;
 async function writeNfc(kind,id){
   const st=$("#nfcStatus"),say=(m,c)=>{if(st){st.textContent=m;st.style.color=c||"";}};
   try{
-    const r=new NDEFReader();say("Hold the NFC sticker to the back of the phone…","var(--cyan)");
-    await r.write({records:[{recordType:"url",data:tagUrl(kind,id)}]},{overwrite:true});
+    say("Hold the NFC sticker flat to the back of the phone…","var(--cyan)");
+    const nn=nativeNfc();
+    if(nn)await nn.write({url:tagUrl(kind,id)});
+    else{const r=new NDEFReader();await r.write({records:[{recordType:"url",data:tagUrl(kind,id)}]},{overwrite:true});}
     say("✓ Tag written. Tap it with any Android phone to open this "+(kind==="p"?"pack":"quad")+".","var(--neo)");toast("◎ NFC tag written");
-  }catch(e){say("Couldn't write: "+((e&&e.message)||e)+". Make sure NFC is on, then try again.","var(--red)");}
+  }catch(e){if(/cancel/i.test(String(e&&e.message||e)))return;say("Couldn't write: "+nfcErr(e),"var(--red)");}
 }
 
 /* ---------- scanner (camera QR + NFC read) ---------- */
@@ -1747,6 +1758,7 @@ function stopScan(){
   clearInterval(scanTimer);scanTimer=0;
   if(scanStream){scanStream.getTracks().forEach(t=>t.stop());scanStream=null;}
   if(nfcAbort){try{nfcAbort.abort();}catch(e){}nfcAbort=null;}
+  if(nfcNativeOn){nfcNativeOn=false;const nn=nativeNfc();if(nn)nn.cancel().catch(()=>{});}
 }
 async function openScanner(){
   openSheet(`<h3>Scan a tag</h3><div class="sh-sub">Point the camera at a PitBox QR label${hasNFC()?", or hold an NFC tag to the phone":""}.</div>
@@ -1755,7 +1767,18 @@ async function openScanner(){
     <div class="hint" id="scanStatus" style="margin-top:10px">Starting camera…</div>
     <div class="btnrow" style="margin-top:12px"><button class="btn ghost" style="flex:1" onclick="closeSheet()">Cancel</button></div>`);
   const say=(m,c)=>{const e=$("#scanStatus");if(e){e.textContent=m;e.style.color=c||"";}};
-  if(hasNFC()){
+  if(nativeNfc()){
+    nfcNativeOn=true;
+    const loop=async()=>{
+      while(nfcNativeOn){
+        try{const r=await nativeNfc().scan();if(!nfcNativeOn)return;
+          const tg=parseTag(r&&r.text);if(tg){onTagScanned(tg);return;}
+          say("That NFC tag isn't a PitBox tag.","var(--yel)");
+        }catch(e){if(!nfcNativeOn||/cancel/i.test(String(e&&e.message||e)))return;
+          say(nfcErr(e),"var(--yel)");nfcNativeOn=false;return;}
+      }};
+    loop();
+  }else if(hasNFC()){
     try{const r=new NDEFReader();nfcAbort=new AbortController();
       await r.scan({signal:nfcAbort.signal});
       r.onreading=ev=>{for(const rec of ev.message.records){
